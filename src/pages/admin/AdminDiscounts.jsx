@@ -61,6 +61,11 @@ export default function AdminDiscounts() {
     () => new Map(services.map((service) => [service.id, service.name])),
     [services],
   );
+  const serviceGroups = useMemo(() => [
+    { id: "tiktok", title: "TikTok Readings" },
+    { id: "voice_memo", title: "Voice Memo Readings" },
+    { id: "live", title: "Live Readings" },
+  ].map((group) => ({ ...group, services: services.filter((service) => (service.category || (service.booking_mode === "timed" ? "live" : "voice_memo")) === group.id) })).filter((group) => group.services.length), [services]);
 
   async function load() {
     const [codes, eligibleServices] = await Promise.all([
@@ -222,7 +227,7 @@ export default function AdminDiscounts() {
             <fieldset className="flex flex-col gap-3"><legend className="text-sm font-medium text-[#39443c]">Applies to</legend>
               <label className="flex items-center gap-3"><input type="radio" name="scope" value="all" checked={form.scope === "all"} onChange={() => { updateForm("scope", "all"); updateForm("selectedServiceIds", []); }} /> All eligible services</label>
               <label className="flex items-center gap-3"><input type="radio" name="scope" value="selected" checked={form.scope === "selected"} onChange={() => updateForm("scope", "selected")} /> Selected services</label>
-              {form.scope === "selected" && <div className="grid gap-2 rounded-xl border border-[#d8ded5] bg-[#f8faf6] p-4 sm:grid-cols-2">{services.length ? services.map((service) => <label key={service.id} className="flex items-center gap-3 text-sm text-[#39443c]"><input type="checkbox" checked={form.selectedServiceIds.includes(service.id)} onChange={() => toggleService(service.id)} /> {service.name}</label>) : <p className="text-sm text-[#687068]">No eligible services are currently available.</p>}</div>}
+              {form.scope === "selected" && <div className="rounded-xl border border-[#d8ded5] bg-[#f8faf6] p-4">{serviceGroups.length ? <div className="flex flex-col gap-5">{serviceGroups.map((group) => <section key={group.id} aria-labelledby={`${group.id}-discount-services`}><h3 id={`${group.id}-discount-services`} className="mb-2 text-sm font-semibold text-[#39443c]">{group.title}</h3><div className="grid gap-2 sm:grid-cols-2">{group.services.map((service) => <label key={service.id} className="flex items-center gap-3 text-sm text-[#39443c]"><input type="checkbox" checked={form.selectedServiceIds.includes(service.id)} onChange={() => toggleService(service.id)} /> {service.name}</label>)}</div></section>)}</div> : <p className="text-sm text-[#687068]">No eligible services are currently available.</p>}</div>}
             </fieldset>
             {formError && <p role="alert" className="rounded-lg bg-[#f9e7df] px-4 py-3 text-sm text-[#9a3a24]">{formError}</p>}
             <div className="flex flex-wrap gap-3"><button type="submit" disabled={saving} className="admin-button">{saving ? "Saving…" : editing ? "Save changes" : "Create discount code"}</button><button type="button" onClick={() => setFormOpen(false)} className="admin-button-secondary">Cancel</button></div>

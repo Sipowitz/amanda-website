@@ -370,6 +370,14 @@ export async function moveAdminService(serviceId, direction) {
   return data;
 }
 
+export async function deleteAdminService(serviceId) {
+  const { data, error } = await supabase.rpc("delete_admin_service", {
+    p_service_id: serviceId,
+  });
+  if (error) throw error;
+  return data;
+}
+
 export async function getAdminDiscountCodes() {
   const { data, error } = await supabase.rpc("get_admin_discount_codes");
 

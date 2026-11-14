@@ -7,6 +7,7 @@ import { useConfirm } from "../../contexts/ConfirmContext";
 import { useToast } from "../../contexts/ToastContext";
 import {
   createAdminService,
+  deleteAdminService,
   getAdminServices,
   moveAdminService,
   setAdminServiceActive,
@@ -129,6 +130,26 @@ export default function AdminServices() {
     } finally { setWorkingId(null); }
   }
 
+  async function remove(service) {
+    const accepted = await confirm({
+      title: "Permanently delete service",
+      message: `Permanently delete “${service.name}”? This cannot be undone. This option is available only while the service has never been used.`,
+      confirmText: "Delete permanently",
+    });
+    if (!accepted) return;
+    try {
+      setWorkingId(service.id);
+      await deleteAdminService(service.id);
+      await load();
+      toast.success("Service permanently deleted");
+    } catch (error) {
+      toast.error(/cannot be deleted|does not exist/i.test(error.message || "")
+        ? "This service is no longer eligible for deletion. It may have received a booking or another reference."
+        : error.message || "Unable to delete this service.");
+      await load().catch(() => {});
+    } finally { setWorkingId(null); }
+  }
+
   async function handleLogout() { await logout(); }
 
   const serviceGroups = [
@@ -177,6 +198,7 @@ export default function AdminServices() {
                 <button type="button" disabled={workingId === service.id || index === group.services.length - 1} onClick={() => move(service, "down")} className="admin-button-secondary whitespace-nowrap">Move down</button>
                 <button type="button" onClick={() => openEdit(service)} className="admin-button-secondary whitespace-nowrap">Edit</button>
                 <button type="button" disabled={workingId === service.id} onClick={() => toggleActive(service)} className="admin-button-secondary whitespace-nowrap">{service.is_active ? "Deactivate" : "Activate"}</button>
+                {service.can_delete && <button type="button" disabled={workingId === service.id} onClick={() => remove(service)} className="admin-button-secondary whitespace-nowrap">Delete</button>}
               </div>
             </article>
           </AdminCard>)}

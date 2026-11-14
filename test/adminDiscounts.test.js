@@ -115,7 +115,13 @@ test("eligible services are catalogue-driven rather than hardcoded", () => {
   for (const condition of ["payment_required", "direct_payment", "price_amount", 'currency === "USD"']) {
     assert.match(service, new RegExp(condition));
   }
-  assert.doesNotMatch(page, /Private Reading|Wheel of the Year|Voice Memo Reading/);
+  assert.doesNotMatch(page, /Private Reading|Wheel of the Year/);
+});
+
+test("eligible services are grouped with TikTok readings before the existing public categories", () => {
+  for (const label of ["TikTok Readings", "Voice Memo Readings", "Live Readings"]) assert.match(page, new RegExp(label));
+  assert.match(page, /service\.category \|\| \(service\.booking_mode === "timed" \? "live" : "voice_memo"\)/);
+  assert.match(page, /serviceGroups\.map/);
 });
 
 test("admin bookings merge the protected immutable projection and display discounts only when present", () => {

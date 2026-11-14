@@ -42,6 +42,7 @@ const { default: AdminServices } = await bundleComponent("../src/pages/admin/Adm
     if (id === "\0admin-service") return `
       export const getAdminServices = (...args) => globalThis.adminServicesTest.get(...args);
       export const createAdminService = (...args) => globalThis.adminServicesTest.create(...args);
+      export const deleteAdminService = (...args) => globalThis.adminServicesTest.remove(...args);
       export const updateAdminService = (...args) => globalThis.adminServicesTest.update(...args);
       export const setAdminServiceActive = (...args) => globalThis.adminServicesTest.active(...args);
       export const moveAdminService = (...args) => globalThis.adminServicesTest.move(...args);
@@ -88,10 +89,11 @@ const button = (root, label) => root.findAllByType("button").find((item) => text
 const field = (root, name) => root.findAll((item) => item.props.name === name)[0];
 
 async function mountAdmin(services, options = {}) {
-  const calls = { create: [], update: [], active: [], move: [], confirm: [], errors: [], success: [], scroll: [] };
+  const calls = { create: [], update: [], active: [], move: [], remove: [], confirm: [], errors: [], success: [], scroll: [] };
   globalThis.adminServicesTest = {
     get: options.get || (async () => services),
     create: async (...args) => { calls.create.push(args); },
+    remove: async (...args) => { calls.remove.push(args); },
     update: async (...args) => { calls.update.push(args); },
     active: async (...args) => { calls.active.push(args); },
     move: async (...args) => { calls.move.push(args); },
@@ -266,6 +268,20 @@ test("activation, deactivation and ordering use confirmation/protected actions",
   await act(async () => moveDown.props.onClick());
   assert.deepEqual(calls.move, [["active", "down"]]);
   assert.equal(button(root, "Delete"), undefined);
+  await act(async () => renderer.unmount());
+});
+
+test("only database-eligible services expose permanent deletion after confirmation", async () => {
+  const deletable = service("unused", { name: "Unused service", can_delete: true });
+  const used = service("used", { name: "Used service", can_delete: false });
+  const { renderer, root, calls } = await mountAdmin([deletable, used]);
+  const unusedCard = root.findByProps({ "data-service-card": "unused" });
+  const usedCard = root.findByProps({ "data-service-card": "used" });
+  assert.equal(unusedCard.findAllByType("button").some((item) => text(item) === "Delete"), true);
+  assert.equal(usedCard.findAllByType("button").some((item) => text(item) === "Delete"), false);
+  await act(async () => unusedCard.findAllByType("button").find((item) => text(item) === "Delete").props.onClick());
+  assert.deepEqual(calls.remove, [["unused"]]);
+  assert.match(calls.confirm[0][0].message, /cannot be undone/i);
   await act(async () => renderer.unmount());
 });
 
