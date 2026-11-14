@@ -11,6 +11,7 @@ test("TikTok services require a username, omit acknowledgements and always use f
   ]);
   assert.match(form, /TikTok username/);
   assert.match(form, /placeholder="@username"/);
+  assert.match(form, /md:grid-cols-2[\s\S]*isTikTokReading/);
   assert.doesNotMatch(form, /publicReadingAcknowledged|performed publicly during a TikTok Live/);
   assert.match(booking, /Enter your TikTok username/);
   assert.match(booking, /Enter a TikTok username using letters, numbers, underscores, or periods/);

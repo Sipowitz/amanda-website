@@ -183,9 +183,9 @@ export default function BookingForm({
           onChange={handleChange}
           className="rounded-2xl border border-white/10 bg-black/10 px-5 py-4 text-[#f1e8ca] placeholder:text-[#f1e8ca]/35 outline-none transition focus:border-[#f1e8ca]/40"
         />
-      </div>
 
-      {isTikTokReading && <label className="flex flex-col gap-2 text-sm text-[#f1e8ca]/80">TikTok username<input type="text" name="tiktokUsername" placeholder="@username" required autoComplete="off" value={formData.tiktokUsername} onChange={handleChange} className="rounded-2xl border border-white/10 bg-black/10 px-5 py-4 text-[#f1e8ca] placeholder:text-[#f1e8ca]/35 outline-none transition focus:border-[#f1e8ca]/40" /></label>}
+        {isTikTokReading && <label className="contents"><span className="sr-only">TikTok username</span><input type="text" name="tiktokUsername" placeholder="@username" required autoComplete="off" value={formData.tiktokUsername} onChange={handleChange} className="rounded-2xl border border-white/10 bg-black/10 px-5 py-4 text-[#f1e8ca] placeholder:text-[#f1e8ca]/35 outline-none transition focus:border-[#f1e8ca]/40" /></label>}
+      </div>
 
       <textarea
         name="message"
