@@ -144,6 +144,7 @@ export function buildBookingRequestAdminEmail(
   const customerEmail = String(payload.customer_email ?? "");
   const customerPhone = String(payload.customer_phone ?? "");
   const customerMessage = String(payload.customer_message ?? "");
+  const tiktokUsername = String(payload.tiktok_username ?? "");
   const directPayment = payload.direct_payment === true;
   const introduction = directPayment
     ? "A new paid booking has been confirmed through the website."
@@ -161,6 +162,7 @@ export function buildBookingRequestAdminEmail(
     `Customer: ${details.customerName}`,
     `Email: ${customerEmail}`,
     `Phone: ${customerPhone || "Not provided"}`,
+    tiktokUsername ? `TikTok username: @${tiktokUsername}` : "",
     `Service: ${details.serviceName}`,
     directPayment ? "Payment: Received" : "",
     details.hasAppointment ? `Date: ${details.slotDate}` : "",
@@ -181,6 +183,7 @@ export function buildBookingRequestAdminEmail(
     details: [
       { label: "Email", value: customerEmail },
       { label: "Telephone", value: customerPhone || "Not provided" },
+      ...(tiktokUsername ? [{ label: "TikTok username", value: `@${tiktokUsername}` }] : []),
       ...getBookingDetailRows(details),
       ...(directPayment ? [{ label: "Payment", value: "Received" }] : []),
       { label: "Message", value: customerMessage || "No message supplied" },

@@ -74,7 +74,7 @@ export async function createPendingPaymentBooking({
   email,
   phone,
   message,
-  publicReadingAcknowledged = false,
+  tiktokUsername = null,
 }) {
   const { data, error } = await supabase.rpc(
     "create_pending_payment_booking",
@@ -85,7 +85,8 @@ export async function createPendingPaymentBooking({
       p_customer_email: email,
       p_customer_phone: phone || null,
       p_customer_message: message || null,
-      p_public_reading_acknowledged: publicReadingAcknowledged,
+      p_tiktok_username: tiktokUsername,
+      p_tiktok_request: true,
     },
   );
 
@@ -126,7 +127,7 @@ export async function createDiscountedPendingPaymentBooking({
   message,
   discountCode,
   reviewGuard,
-  publicReadingAcknowledged = false,
+  tiktokUsername = null,
 }) {
   const { data, error } = await supabase.rpc(
     "create_discounted_pending_payment_booking",
@@ -139,7 +140,7 @@ export async function createDiscountedPendingPaymentBooking({
       p_customer_message: message || null,
       p_discount_code: discountCode,
       p_review_guard: reviewGuard,
-      p_public_reading_acknowledged: publicReadingAcknowledged,
+      p_tiktok_username: tiktokUsername,
     },
   );
 

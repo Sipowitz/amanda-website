@@ -158,6 +158,7 @@ function publicBookingContext(booking: Record<string, unknown>) {
       email: booking.customer_email,
       phone: booking.customer_phone || "",
       message: booking.customer_message,
+      tiktokUsername: booking.tiktok_username || "",
       serviceId: booking.service_id,
       serviceName: booking.service_name_snapshot,
       bookingMode,
@@ -177,6 +178,7 @@ const bookingContextSelection = [
   "customer_email",
   "customer_phone",
   "customer_message",
+  "tiktok_username",
   "availability_slots!bookings_slot_id_fkey(slot_date,slot_time)",
 ].join(",");
 

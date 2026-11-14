@@ -18,7 +18,7 @@ function formatAppointmentDate(value) {
 }
 
 export default function BookingRequestSummary({ details }) {
-  const hasDetails = details.name || details.email || details.phone || details.message;
+  const hasDetails = details.name || details.email || details.phone || details.message || details.tiktokUsername;
   const isTimed = details.bookingMode === "timed";
   const total = formatTotal(details.amountMinor, details.currency);
 
@@ -67,6 +67,7 @@ export default function BookingRequestSummary({ details }) {
               <span className="text-[#f1e8ca]">{details.phone}</span>
             </p>
           )}
+          {details.tiktokUsername && <p className="min-w-0 break-words sm:col-span-2"><span className="text-[#f1e8ca]/45">TikTok username</span> <span className="text-[#f1e8ca]">@{details.tiktokUsername}</span></p>}
           {details.message && (
             <p className="min-w-0 break-words sm:col-span-2">
               <span className="text-[#f1e8ca]/45">{isTimed ? "Message" : "Topic"}</span>{" "}

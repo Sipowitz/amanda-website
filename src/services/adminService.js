@@ -449,6 +449,7 @@ export async function getEligibleDiscountServices() {
   // get_active_services is the reusable catalogue projection and returns only
   // active services. The remaining conditions mirror the customer quote API.
   return (data || []).filter((service) =>
+    service.category !== "tiktok" &&
     service.payment_required === true &&
     service.payment_flow === "direct_payment" &&
     Number(service.price_amount) > 0 &&

@@ -199,6 +199,7 @@ export default function BookingCard({
                         {booking.customer_phone}
                       </a>
                     )}
+                    {booking.tiktok_username && <p className="block text-sm text-[#445047]">TikTok username: @{booking.tiktok_username}</p>}
                   </div>
                 </section>
 

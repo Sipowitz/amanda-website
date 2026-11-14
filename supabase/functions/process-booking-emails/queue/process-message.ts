@@ -79,7 +79,18 @@ async function sendEmail(
   const attemptCount = await markEmailAsProcessing(emailLogId);
   onAttemptStarted(attemptCount);
 
-  const emailContent = buildEmail(emailType, payload, {
+  let enrichedPayload = payload;
+  if (emailType === "booking_request_admin" && !payload.tiktok_username) {
+    const { data: booking, error: bookingError } = await supabase
+      .from("bookings")
+      .select("tiktok_username")
+      .eq("id", bookingId)
+      .maybeSingle();
+    if (bookingError) throw new Error(`Unable to load booking details: ${bookingError.message}`);
+    if (booking?.tiktok_username) enrichedPayload = { ...payload, tiktok_username: booking.tiktok_username };
+  }
+
+  const emailContent = buildEmail(emailType, enrichedPayload, {
     siteUrl,
     timezone,
   });

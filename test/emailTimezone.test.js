@@ -102,6 +102,17 @@ test("paid Voice Memo confirmation acknowledges direct payment without a payment
   assert.doesNotMatch(email.html, />Pay now</);
 });
 
+test("admin booking notification includes a TikTok username when supplied", () => {
+  const email = buildEmail("booking_request_admin", {
+    ...timedPayload,
+    service_name: "TikTok Reading",
+    service_booking_mode: "untimed",
+    tiktok_username: "reader.name",
+  }, context);
+  assert.match(email.text, /TikTok username: @reader\.name/);
+  assert.match(email.html, /@reader\.name/);
+});
+
 test("paid timed confirmation renders appointment and omits Stripe payment link", () => {
   const email = buildEmail("booking_confirmed", {
     ...timedPayload,
