@@ -153,9 +153,9 @@ export default function AdminServices() {
   async function handleLogout() { await logout(); }
 
   const serviceGroups = [
-    { id: "live-readings", title: "Live Readings", services: services.filter((service) => (service.category || (service.booking_mode === "timed" ? "live" : "voice_memo")) === "live") },
+    { id: "live-readings", title: "Personal Readings", services: services.filter((service) => (service.category || (service.booking_mode === "timed" ? "live" : "voice_memo")) === "live") },
     { id: "voice-memo-readings", title: "Voice Memo Readings", services: services.filter((service) => (service.category || (service.booking_mode === "timed" ? "live" : "voice_memo")) === "voice_memo") },
-    { id: "tiktok-services", title: "TikTok Services", services: services.filter((service) => service.category === "tiktok") },
+    { id: "tiktok-services", title: "Live Readings", services: services.filter((service) => service.category === "tiktok") },
   ];
 
   return (
@@ -174,8 +174,8 @@ export default function AdminServices() {
           <label className="flex flex-col gap-2 text-sm font-medium text-[#39443c]">Public summary<textarea name="public-summary" value={form.publicSummary} onChange={(event) => updateForm("publicSummary", event.target.value)} maxLength="1000" required rows="4" className="admin-input" /></label>
           <div className="grid gap-5 md:grid-cols-2">
             <label className="flex flex-col gap-2 text-sm font-medium text-[#39443c]">Price (USD)<input name="price" inputMode="decimal" value={form.price} onChange={(event) => updateForm("price", event.target.value)} placeholder="85.00" required className="admin-input" /></label>
-            {editing ? <div className="flex flex-col gap-2 text-sm text-[#516051]"><span className="font-medium text-[#39443c]">Service type</span><span>{form.category === "tiktok" ? "TikTok · Untimed" : editing.booking_mode === "timed" ? "Live · Timed · 60 minutes" : "Voice Memo · Untimed"}</span></div>
-              : <fieldset className="flex flex-col gap-2 text-sm font-medium text-[#39443c]"><legend>Service type</legend><label><input type="radio" name="category" checked={form.category === "live"} onChange={() => { updateForm("category", "live"); updateForm("bookingMode", "timed"); }} /> Live Reading</label><label><input type="radio" name="category" checked={form.category === "voice_memo"} onChange={() => { updateForm("category", "voice_memo"); updateForm("bookingMode", "untimed"); }} /> Voice Memo Reading</label><label><input type="radio" name="category" checked={form.category === "tiktok"} onChange={() => { updateForm("category", "tiktok"); updateForm("bookingMode", "untimed"); }} /> TikTok Service</label>{form.bookingMode === "timed" && <span className="text-xs font-normal text-[#6f786f]">Duration: 60 minutes (fixed)</span>}</fieldset>}
+            {editing ? <div className="flex flex-col gap-2 text-sm text-[#516051]"><span className="font-medium text-[#39443c]">Service type</span><span>{form.category === "tiktok" ? "Live Reading · Untimed" : editing.booking_mode === "timed" ? "Personal Reading · Timed · 60 minutes" : "Voice Memo · Untimed"}</span></div>
+              : <fieldset className="flex flex-col gap-2 text-sm font-medium text-[#39443c]"><legend>Service type</legend><label><input type="radio" name="category" checked={form.category === "live"} onChange={() => { updateForm("category", "live"); updateForm("bookingMode", "timed"); }} /> Personal Reading</label><label><input type="radio" name="category" checked={form.category === "voice_memo"} onChange={() => { updateForm("category", "voice_memo"); updateForm("bookingMode", "untimed"); }} /> Voice Memo Reading</label><label><input type="radio" name="category" checked={form.category === "tiktok"} onChange={() => { updateForm("category", "tiktok"); updateForm("bookingMode", "untimed"); }} /> Live Reading</label>{form.bookingMode === "timed" && <span className="text-xs font-normal text-[#6f786f]">Duration: 60 minutes (fixed)</span>}</fieldset>}
           </div>
           {!editing && <p className="text-sm text-[#687068]">New services start inactive and will not appear publicly until activated.</p>}
           {formError && <p role="alert" className="rounded-lg bg-[#f9e7df] px-4 py-3 text-sm text-[#9a3a24]">{formError}</p>}

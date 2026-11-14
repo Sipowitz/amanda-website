@@ -119,7 +119,7 @@ test("eligible services are catalogue-driven rather than hardcoded", () => {
 });
 
 test("eligible services exclude TikTok readings and keep the existing public categories", () => {
-  for (const label of ["Voice Memo Readings", "Live Readings"]) assert.match(page, new RegExp(label));
+  for (const label of ["Voice Memo Readings", "Personal Readings"]) assert.match(page, new RegExp(label));
   assert.doesNotMatch(page, /TikTok Readings/);
   assert.match(page, /service\.category \|\| \(service\.booking_mode === "timed" \? "live" : "voice_memo"\)/);
   assert.match(page, /serviceGroups\.map/);

@@ -63,7 +63,7 @@ export default function AdminDiscounts() {
   );
   const serviceGroups = useMemo(() => [
     { id: "voice_memo", title: "Voice Memo Readings" },
-    { id: "live", title: "Live Readings" },
+    { id: "live", title: "Personal Readings" },
   ].map((group) => ({ ...group, services: services.filter((service) => (service.category || (service.booking_mode === "timed" ? "live" : "voice_memo")) === group.id) })).filter((group) => group.services.length), [services]);
 
   async function load() {

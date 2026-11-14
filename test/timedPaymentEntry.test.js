@@ -121,7 +121,7 @@ test("page gates checkout and selector, resets details, and bypasses timed polic
   assert.match(page, /showingDirectPayment = \(!isTimed \|\| !loading\) && usesDirectPayment && paymentIdentity/);
   assert.match(page, /!loading && isTimed && !showingDirectPayment/);
   assert.match(page, /loading && isTimed && <p role="status"/);
-  assert.match(page, /setBookingFormData\(\{ name: "", email: "", phone: "", message: "" \}\)/);
+  assert.match(page, /setBookingFormData\(\{ name: "", email: "", phone: "", message: "", tiktokUsername: "" \}\)/);
   assert.match(page, /\{!isTimed && !showingDirectPayment && \(/);
   assert.match(page, /storedIdentity && resolvedService.booking_mode === "timed"/);
   assert.match(page, /entry\.resolution \|\|= resolveTimedPaymentEntry/);

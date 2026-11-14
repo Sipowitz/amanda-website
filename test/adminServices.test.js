@@ -149,7 +149,7 @@ test("Admin Services groups active and inactive entries while preserving group o
   const { renderer, root } = await mountAdmin(records);
   const live = root.findByProps({ "aria-labelledby": "live-readings-heading" });
   const memos = root.findByProps({ "aria-labelledby": "voice-memo-readings-heading" });
-  assert.match(text(live), /Live Readings.*First Live.*Active.*Second Live.*Inactive/);
+  assert.match(text(live), /Personal Readings.*First Live.*Active.*Second Live.*Inactive/);
   assert.match(text(memos), /Voice Memo Readings.*First Memo.*Inactive.*Second Memo.*Active/);
   assert.doesNotMatch(text(live), /First Memo|Second Memo/);
   assert.doesNotMatch(text(memos), /First Live|Second Live/);
@@ -183,9 +183,9 @@ test("Admin Services uses group boundaries and a consistent card action row", as
 
 test("Admin Services keeps all three category headings available for new services", async () => {
   const { renderer, root } = await mountAdmin([service("only")]);
-  assert.match(text(root), /Live Readings/);
+  assert.match(text(root), /Personal Readings/);
   assert.match(text(root), /Voice Memo Readings/);
-  assert.match(text(root), /TikTok Services/);
+  assert.match(text(root), /Live Readings/);
   await act(async () => renderer.unmount());
 });
 
@@ -309,7 +309,7 @@ test("public Services groups DB cards by booking mode while preserving each grou
   const pageText = text(root);
   const live = root.findByProps({ "aria-labelledby": "live-readings-heading" });
   const memos = root.findByProps({ "aria-labelledby": "voice-memo-readings-heading" });
-  assert.match(text(live), /Live ReadingsBook a personal, one-to-one reading at a time that suits you\./);
+  assert.match(text(live), /Personal ReadingsBook a personal, one-to-one reading at a time that suits you\./);
   assert.match(text(memos), /Voice Memo ReadingsReceive a personal recorded reading, with no appointment needed\./);
   assert.match(text(live), /First Live.*Second Live/);
   assert.match(text(memos), /First Memo.*Second Memo/);
@@ -341,6 +341,9 @@ test("public Services puts TikTok readings first and routes them through untimed
   const sections = root.findAll((item) => item.type === "section" && item.props["aria-labelledby"]);
   assert.deepEqual(sections.slice(0, 3).map((item) => item.props["aria-labelledby"]), ["tiktok-readings-heading", "voice-memo-readings-heading", "live-readings-heading"]);
   const tiktok = root.findByProps({ "aria-labelledby": "tiktok-readings-heading" });
+  const personal = root.findByProps({ "aria-labelledby": "live-readings-heading" });
+  assert.match(text(tiktok), /^Live Readings/);
+  assert.match(text(personal), /^Personal Readings/);
   assert.doesNotMatch(text(tiktok), /Purchase a reading at any time|TikTok Live broadcasts|particular broadcast/);
   assert.match(text(tiktok), /TikTok First.*TikTok Second/);
   assert.equal(root.findAllByType("a").find((link) => link.props["data-service-trigger"] === "tiktok-first").props.href, "/services/tiktok-first/request");
@@ -349,12 +352,12 @@ test("public Services puts TikTok readings first and routes them through untimed
 
 test("public Services omits empty group headings", async () => {
   const timedOnly = await mountPublic(async () => [service("only")]);
-  assert.match(text(timedOnly.root), /Live Readings/);
+  assert.match(text(timedOnly.root), /Personal Readings/);
   assert.doesNotMatch(text(timedOnly.root), /Voice Memo Readings/);
   await act(async () => timedOnly.renderer.unmount());
 
   const untimedOnly = await mountPublic(async () => [service("only", { booking_mode: "untimed", duration_minutes: null })]);
-  assert.doesNotMatch(text(untimedOnly.root), /Live Readings/);
+  assert.doesNotMatch(text(untimedOnly.root), /Personal Readings/);
   assert.match(text(untimedOnly.root), /Voice Memo Readings/);
   await act(async () => untimedOnly.renderer.unmount());
 });
@@ -366,7 +369,7 @@ test("public Services handles empty catalogue, loading and RPC failure safely", 
   assert.match(text(loading.root), /Loading services/);
   await act(async () => resolve([]));
   assert.match(text(loading.root), /Parties and Events/);
-  assert.doesNotMatch(text(loading.root), /Live Readings|Voice Memo Readings/);
+  assert.doesNotMatch(text(loading.root), /Live Readings|Voice Memo Readings|Personal Readings/);
   assert.equal(loading.root.findAllByType("a").length, 0);
   await act(async () => loading.renderer.unmount());
 

@@ -35,7 +35,7 @@ test("booking applies only current quotes and keeps normal creation unchanged wi
   assert.match(source, /creation\.created === false && creation\.code === "PRICE_REVIEW_REQUIRED"/);
   assert.match(source, /The discount changed\. Please apply your code again before continuing\./);
   assert.match(source, /invalidateDiscountQuote\(\{ clearCode: true \}\)/);
-  assert.match(source, /showDiscountCode=\{usesDirectPayment\}/);
+  assert.match(source, /showDiscountCode=\{usesDirectPayment && !isTikTokReading\}/);
 });
 
 test("discount form presents safe quote states and invalidates an edited or removed code", async () => {
