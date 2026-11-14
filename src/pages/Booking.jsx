@@ -503,13 +503,13 @@ export default function Booking({ expectedMode, modal = false }) {
               </span>
             </div>
 
-            <div className={modal ? `${compactVoiceMemoModal ? "mt-5" : "mt-8"} max-w-4xl text-lg leading-[1.8] text-[#f1e8ca]/88 md:text-xl` : "mt-8 max-w-4xl text-xl leading-[2] text-[#f1e8ca]/88 md:text-2xl"}>
+            {!isTikTokReading && <div className={modal ? `${compactVoiceMemoModal ? "mt-5" : "mt-8"} max-w-4xl text-lg leading-[1.8] text-[#f1e8ca]/88 md:text-xl` : "mt-8 max-w-4xl text-xl leading-[2] text-[#f1e8ca]/88 md:text-2xl"}>
               <p>
                 {isTimed
                   ? "Select a date and time from the shared availability calendar."
-                  : isTikTokReading ? "Share your contact details and question. Your reading will be performed publicly during a TikTok Live broadcast; no appointment is required, and a purchase does not guarantee an immediate reading or a particular broadcast." : "Share your contact details and the topic you would like Amanda to explore. No appointment is required."}
+                  : "Share your contact details and the topic you would like Amanda to explore. No appointment is required."}
               </p>
-            </div>
+            </div>}
           </motion.div>
         </div>
       </section>

@@ -341,7 +341,7 @@ test("public Services puts TikTok readings first and routes them through untimed
   const sections = root.findAll((item) => item.type === "section" && item.props["aria-labelledby"]);
   assert.deepEqual(sections.slice(0, 3).map((item) => item.props["aria-labelledby"]), ["tiktok-readings-heading", "voice-memo-readings-heading", "live-readings-heading"]);
   const tiktok = root.findByProps({ "aria-labelledby": "tiktok-readings-heading" });
-  assert.match(text(tiktok), /performed publicly during Amanda’s TikTok Live broadcasts.*does not guarantee an immediate reading/);
+  assert.doesNotMatch(text(tiktok), /Purchase a reading at any time|TikTok Live broadcasts|particular broadcast/);
   assert.match(text(tiktok), /TikTok First.*TikTok Second/);
   assert.equal(root.findAllByType("a").find((link) => link.props["data-service-trigger"] === "tiktok-first").props.href, "/services/tiktok-first/request");
   await act(async () => renderer.unmount());
