@@ -43,8 +43,9 @@ export default function Services() {
   }, []);
 
   const serviceGroups = [
-    { id: "live-readings", title: "Live Readings", description: "Book a personal, one-to-one reading at a time that suits you.", services: services.filter((service) => service.booking_mode === "timed") },
-    { id: "voice-memo-readings", title: "Voice Memo Readings", description: "Receive a personal recorded reading, with no appointment needed.", services: services.filter((service) => service.booking_mode === "untimed") },
+    { id: "tiktok-readings", title: "TikTok Readings", description: "Purchase a reading at any time to be performed publicly during Amanda’s TikTok Live broadcasts. No appointment is required; a purchase does not guarantee an immediate reading or a particular broadcast.", services: services.filter((service) => service.category === "tiktok") },
+    { id: "voice-memo-readings", title: "Voice Memo Readings", description: "Receive a personal recorded reading, with no appointment needed.", services: services.filter((service) => (service.category || (service.booking_mode === "timed" ? "live" : "voice_memo")) === "voice_memo") },
+    { id: "live-readings", title: "Live Readings", description: "Book a personal, one-to-one reading at a time that suits you.", services: services.filter((service) => (service.category || (service.booking_mode === "timed" ? "live" : "voice_memo")) === "live") },
   ].filter((group) => group.services.length > 0);
   const urgentVoiceMemoService = services.find((service) => service.slug === "urgent-read");
   const urgentRoute = urgentVoiceMemoService ? `/services/${urgentVoiceMemoService.slug}/${urgentVoiceMemoService.booking_mode === "timed" ? "book" : "request"}` : null;

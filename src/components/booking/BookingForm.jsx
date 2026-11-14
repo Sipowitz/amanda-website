@@ -22,6 +22,7 @@ export default function BookingForm({
   onDiscountCodeChange,
   onApplyDiscount,
   onRemoveDiscount,
+  requiresPublicReadingAcknowledgement = false,
 }) {
   const isTimed = (service?.booking_mode || bookingMode) === "timed";
   const displayName = service?.name || "Booking";
@@ -196,6 +197,8 @@ export default function BookingForm({
         onChange={handleChange}
         className="rounded-2xl border border-white/10 bg-black/10 px-5 py-4 text-[#f1e8ca] placeholder:text-[#f1e8ca]/35 outline-none transition focus:border-[#f1e8ca]/40"
       />
+
+      {requiresPublicReadingAcknowledgement && <label className="flex gap-3 rounded-2xl border border-[#f1e8ca]/20 bg-black/10 p-4 text-sm leading-6 text-[#f1e8ca]/85"><input type="checkbox" name="publicReadingAcknowledged" checked={Boolean(formData.publicReadingAcknowledged)} onChange={(event) => onFormDataChange((previous) => ({ ...previous, publicReadingAcknowledged: event.target.checked }))} required className="mt-1 h-4 w-4 accent-[#f1e8ca]" /><span>I understand this reading will be performed publicly during a TikTok Live. My submitted question may be read aloud, and purchase does not guarantee an immediate reading or a particular broadcast.</span></label>}
 
       <button
         type="submit"

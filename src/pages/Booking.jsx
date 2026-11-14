@@ -66,6 +66,7 @@ export default function Booking({ expectedMode, modal = false }) {
     email: "",
     phone: "",
     message: "",
+    publicReadingAcknowledged: false,
   });
   const [discountCode, setDiscountCode] = useState("");
   const [appliedDiscountQuote, setAppliedDiscountQuote] = useState(null);
@@ -100,7 +101,7 @@ export default function Booking({ expectedMode, modal = false }) {
         setSuccess(false);
         setPaymentIdentity(null);
         setRecoveredBookingDetails(null);
-        setBookingFormData({ name: "", email: "", phone: "", message: "" });
+        setBookingFormData({ name: "", email: "", phone: "", message: "", publicReadingAcknowledged: false });
         ++discountRequestRef.current;
         setDiscountCode("");
         setAppliedDiscountQuote(null);
@@ -272,6 +273,10 @@ export default function Booking({ expectedMode, modal = false }) {
       setError("That appointment time is no longer available. Please choose another time.");
       return;
     }
+    if (service.category === "tiktok" && !formData.publicReadingAcknowledged) {
+      setError("Please acknowledge that TikTok readings are performed publicly before continuing to payment.");
+      return;
+    }
 
     try {
       setSubmitting(true);
@@ -302,6 +307,7 @@ export default function Booking({ expectedMode, modal = false }) {
             email: formData.email,
             phone: formData.phone,
             message: formData.message,
+            publicReadingAcknowledged: formData.publicReadingAcknowledged,
             discountCode: appliedDiscountQuote.canonical_code,
             reviewGuard: appliedDiscountQuote.review_guard,
           })
@@ -312,6 +318,7 @@ export default function Booking({ expectedMode, modal = false }) {
             email: formData.email,
             phone: formData.phone,
             message: formData.message,
+            publicReadingAcknowledged: formData.publicReadingAcknowledged,
           });
 
         if (creation.created === false && creation.code === "PRICE_REVIEW_REQUIRED") {
@@ -380,7 +387,7 @@ export default function Booking({ expectedMode, modal = false }) {
       name: details.name || "",
       email: details.email || "",
       phone: details.phone || "",
-      message: details.message || "",
+      message: details.message || "", publicReadingAcknowledged: false,
     });
     setRecoveredBookingDetails(details);
   }, []);
@@ -407,7 +414,7 @@ export default function Booking({ expectedMode, modal = false }) {
     setLoading(true);
     setPaymentIdentity(null);
     setRecoveredBookingDetails(null);
-    setBookingFormData({ name: "", email: "", phone: "", message: "" });
+    setBookingFormData({ name: "", email: "", phone: "", message: "", publicReadingAcknowledged: false });
     invalidateDiscountQuote({ clearCode: true });
     setSelectedDate(null);
     setSelectedSlot(null);
@@ -451,6 +458,7 @@ export default function Booking({ expectedMode, modal = false }) {
   const displayCurrency = service?.currency;
   const displayDurationMinutes = service?.duration_minutes;
   const compactVoiceMemoModal = modal && !isTimed;
+  const isTikTokReading = service?.category === "tiktok";
   const usesDirectPayment = service?.payment_flow === "direct_payment";
   const showingDirectPayment = (!isTimed || !loading) && usesDirectPayment && paymentIdentity;
 
@@ -492,7 +500,7 @@ export default function Booking({ expectedMode, modal = false }) {
               <p>
                 {isTimed
                   ? "Select a date and time from the shared availability calendar."
-                  : "Share your contact details and the topic you would like Amanda to explore. No appointment is required."}
+                  : isTikTokReading ? "Share your contact details and question. Your reading will be performed publicly during a TikTok Live broadcast; no appointment is required, and a purchase does not guarantee an immediate reading or a particular broadcast." : "Share your contact details and the topic you would like Amanda to explore. No appointment is required."}
               </p>
             </div>
           </motion.div>
@@ -622,6 +630,7 @@ export default function Booking({ expectedMode, modal = false }) {
                       onDiscountCodeChange={handleDiscountCodeChange}
                       onApplyDiscount={applyDiscountCode}
                       onRemoveDiscount={() => invalidateDiscountQuote({ clearCode: true })}
+                      requiresPublicReadingAcknowledgement={isTikTokReading}
                       submitLabel={
                         service?.payment_flow === "direct_payment"
                           ? "Continue to payment"

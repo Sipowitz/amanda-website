@@ -327,10 +327,12 @@ export async function getAdminServices() {
   return data || [];
 }
 
-export async function createAdminService({ name, publicSummary, bookingMode, priceAmount }) {
+export async function createAdminService({ name, slug, publicSummary, category, bookingMode, priceAmount }) {
   const { data, error } = await supabase.rpc("create_admin_service", {
     p_name: name,
+    p_slug: slug,
     p_public_summary: publicSummary,
+    p_category: category,
     p_booking_mode: bookingMode,
     p_price_amount: priceAmount,
   });
@@ -338,10 +340,11 @@ export async function createAdminService({ name, publicSummary, bookingMode, pri
   return data;
 }
 
-export async function updateAdminService({ serviceId, name, publicSummary, priceAmount }) {
+export async function updateAdminService({ serviceId, name, slug, publicSummary, priceAmount }) {
   const { data, error } = await supabase.rpc("update_admin_service", {
     p_service_id: serviceId,
     p_name: name,
+    p_slug: slug,
     p_public_summary: publicSummary,
     p_price_amount: priceAmount,
   });

@@ -14,7 +14,7 @@ import {
 } from "../../services/adminService";
 import { parseServicePriceAmount } from "../../utils/servicePrice";
 
-const emptyForm = { name: "", publicSummary: "", price: "", bookingMode: "timed" };
+const emptyForm = { name: "", slug: "", publicSummary: "", price: "", category: "live", bookingMode: "timed" };
 
 function formatPrice(amount) {
   return (amount / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
@@ -63,8 +63,10 @@ export default function AdminServices() {
     setEditing(service);
     setForm({
       name: service.name,
+      slug: service.slug,
       publicSummary: service.public_summary || "",
       price: String(service.price_amount / 100),
+      category: service.category || (service.booking_mode === "timed" ? "live" : "voice_memo"),
       bookingMode: service.booking_mode,
     });
     setFormError("");
@@ -85,9 +87,9 @@ export default function AdminServices() {
     try {
       setSaving(true);
       if (editing) {
-        await updateAdminService({ serviceId: editing.id, name: form.name, publicSummary: form.publicSummary, priceAmount: amount });
+        await updateAdminService({ serviceId: editing.id, name: form.name, slug: form.slug, publicSummary: form.publicSummary, priceAmount: amount });
       } else {
-        await createAdminService({ name: form.name, publicSummary: form.publicSummary, bookingMode: form.bookingMode, priceAmount: amount });
+        await createAdminService({ name: form.name, slug: form.slug, publicSummary: form.publicSummary, category: form.category, bookingMode: form.bookingMode, priceAmount: amount });
       }
       await load();
       setFormOpen(false);
@@ -130,9 +132,10 @@ export default function AdminServices() {
   async function handleLogout() { await logout(); }
 
   const serviceGroups = [
-    { id: "live-readings", title: "Live Readings", services: services.filter((service) => service.booking_mode === "timed") },
-    { id: "voice-memo-readings", title: "Voice Memo Readings", services: services.filter((service) => service.booking_mode === "untimed") },
-  ].filter((group) => group.services.length > 0);
+    { id: "live-readings", title: "Live Readings", services: services.filter((service) => (service.category || (service.booking_mode === "timed" ? "live" : "voice_memo")) === "live") },
+    { id: "voice-memo-readings", title: "Voice Memo Readings", services: services.filter((service) => (service.category || (service.booking_mode === "timed" ? "live" : "voice_memo")) === "voice_memo") },
+    { id: "tiktok-services", title: "TikTok Services", services: services.filter((service) => service.category === "tiktok") },
+  ];
 
   return (
     <div className="flex flex-col gap-8">
@@ -146,11 +149,12 @@ export default function AdminServices() {
         <form ref={formRef} onSubmit={submit} className="scroll-mt-24 flex flex-col gap-5 lg:scroll-mt-8" noValidate>
           <div><p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#677266]">{editing ? "Edit service" : "New service"}</p><h2 className="mt-2 font-serif text-2xl text-[#202620]">{editing ? editing.name : "Add service"}</h2></div>
           <label className="flex flex-col gap-2 text-sm font-medium text-[#39443c]">Name<input name="name" value={form.name} onChange={(event) => updateForm("name", event.target.value)} maxLength="160" required className="admin-input" /></label>
+          <label className="flex flex-col gap-2 text-sm font-medium text-[#39443c]">URL slug<input name="slug" value={form.slug} onChange={(event) => updateForm("slug", event.target.value)} maxLength="160" required placeholder="my-reading" className="admin-input" /><span className="text-xs font-normal text-[#6f786f]">Lowercase letters, numbers, and hyphens only.</span></label>
           <label className="flex flex-col gap-2 text-sm font-medium text-[#39443c]">Public summary<textarea name="public-summary" value={form.publicSummary} onChange={(event) => updateForm("publicSummary", event.target.value)} maxLength="1000" required rows="4" className="admin-input" /></label>
           <div className="grid gap-5 md:grid-cols-2">
             <label className="flex flex-col gap-2 text-sm font-medium text-[#39443c]">Price (USD)<input name="price" inputMode="decimal" value={form.price} onChange={(event) => updateForm("price", event.target.value)} placeholder="85.00" required className="admin-input" /></label>
-            {editing ? <div className="flex flex-col gap-2 text-sm text-[#516051]"><span className="font-medium text-[#39443c]">Booking type</span><span>{editing.booking_mode === "timed" ? "Timed" : "Untimed"}{editing.booking_mode === "timed" ? " · 60 minutes" : ""}</span><span className="text-xs">Slug: {editing.slug}</span></div>
-              : <fieldset className="flex flex-col gap-2 text-sm font-medium text-[#39443c]"><legend>Booking type</legend><label><input type="radio" name="booking-mode" value="timed" checked={form.bookingMode === "timed"} onChange={() => updateForm("bookingMode", "timed")} /> Timed</label><label><input type="radio" name="booking-mode" value="untimed" checked={form.bookingMode === "untimed"} onChange={() => updateForm("bookingMode", "untimed")} /> Untimed</label>{form.bookingMode === "timed" && <span className="text-xs font-normal text-[#6f786f]">Duration: 60 minutes (fixed)</span>}</fieldset>}
+            {editing ? <div className="flex flex-col gap-2 text-sm text-[#516051]"><span className="font-medium text-[#39443c]">Service type</span><span>{form.category === "tiktok" ? "TikTok · Untimed" : editing.booking_mode === "timed" ? "Live · Timed · 60 minutes" : "Voice Memo · Untimed"}</span></div>
+              : <fieldset className="flex flex-col gap-2 text-sm font-medium text-[#39443c]"><legend>Service type</legend><label><input type="radio" name="category" checked={form.category === "live"} onChange={() => { updateForm("category", "live"); updateForm("bookingMode", "timed"); }} /> Live Reading</label><label><input type="radio" name="category" checked={form.category === "voice_memo"} onChange={() => { updateForm("category", "voice_memo"); updateForm("bookingMode", "untimed"); }} /> Voice Memo Reading</label><label><input type="radio" name="category" checked={form.category === "tiktok"} onChange={() => { updateForm("category", "tiktok"); updateForm("bookingMode", "untimed"); }} /> TikTok Service</label>{form.bookingMode === "timed" && <span className="text-xs font-normal text-[#6f786f]">Duration: 60 minutes (fixed)</span>}</fieldset>}
           </div>
           {!editing && <p className="text-sm text-[#687068]">New services start inactive and will not appear publicly until activated.</p>}
           {formError && <p role="alert" className="rounded-lg bg-[#f9e7df] px-4 py-3 text-sm text-[#9a3a24]">{formError}</p>}
@@ -161,7 +165,7 @@ export default function AdminServices() {
       {loading ? <AdminCard className="p-8"><p className="text-sm text-[#687068]">Loading services...</p></AdminCard>
         : <div className="flex flex-col gap-8">{serviceGroups.map((group) => <section key={group.id} aria-labelledby={`${group.id}-heading`} className="flex flex-col gap-4">
           <h2 id={`${group.id}-heading`} className="font-serif text-2xl text-[#202620]">{group.title}</h2>
-          {group.services.map((service, index) => <AdminCard key={service.id} className="p-5 sm:p-6">
+          {group.services.length === 0 ? <AdminCard className="p-5 sm:p-6"><p className="text-sm text-[#687068]">No services in this category yet.</p></AdminCard> : group.services.map((service, index) => <AdminCard key={service.id} className="p-5 sm:p-6">
             <article data-service-card={service.id} className="flex flex-col">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2"><h3 className="font-serif text-2xl text-[#202620]">{service.name}</h3><span className={`rounded-full px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] ${service.is_active ? "bg-[#e7f2e7] text-[#2f6b38]" : "bg-[#efeee9] text-[#68685f]"}`}>{service.is_active ? "Active" : "Inactive"}</span></div>

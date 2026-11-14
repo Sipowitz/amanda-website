@@ -179,10 +179,11 @@ test("Admin Services uses group boundaries and a consistent card action row", as
   await act(async () => renderer.unmount());
 });
 
-test("Admin Services omits empty group headings", async () => {
+test("Admin Services keeps all three category headings available for new services", async () => {
   const { renderer, root } = await mountAdmin([service("only")]);
   assert.match(text(root), /Live Readings/);
-  assert.doesNotMatch(text(root), /Voice Memo Readings/);
+  assert.match(text(root), /Voice Memo Readings/);
+  assert.match(text(root), /TikTok Services/);
   await act(async () => renderer.unmount());
 });
 
@@ -194,32 +195,35 @@ test("create form fixes timed duration and sends only intended editable values",
   assert.equal(field(root, "duration"), undefined);
   await act(async () => {
     field(root, "name").props.onChange({ target: { value: "Arbitrary Timed" } });
+    field(root, "slug").props.onChange({ target: { value: "arbitrary-timed" } });
     field(root, "public-summary").props.onChange({ target: { value: "A new public service." } });
     field(root, "price").props.onChange({ target: { value: "20.00" } });
   });
   const form = root.findByType("form");
   await act(async () => form.props.onSubmit({ preventDefault() {} }));
-  assert.deepEqual(calls.create, [[{ name: "Arbitrary Timed", publicSummary: "A new public service.", bookingMode: "timed", priceAmount: 2000 }]]);
+  assert.deepEqual(calls.create, [[{ name: "Arbitrary Timed", slug: "arbitrary-timed", publicSummary: "A new public service.", category: "live", bookingMode: "timed", priceAmount: 2000 }]]);
   assert.equal(Object.hasOwn(calls.create[0][0], "currency"), false);
   assert.equal(Object.hasOwn(calls.create[0][0], "duration"), false);
   assert.equal(Object.hasOwn(calls.create[0][0], "isActive"), false);
   await act(async () => renderer.unmount());
 });
 
-test("untimed create has no arbitrary duration control and uses untimed mode", async () => {
+test("TikTok creation has no arbitrary duration control and uses its independent untimed category", async () => {
   const { renderer, root, calls } = await mountAdmin([]);
   await act(async () => button(root, "Add service").props.onClick());
-  const untimed = root.findAll((item) => item.props.name === "booking-mode" && item.props.value === "untimed")[0];
-  await act(async () => untimed.props.onChange());
+  const tiktok = root.findAll((item) => item.props.name === "category")[2];
+  await act(async () => tiktok.props.onChange());
   assert.doesNotMatch(text(root), /Duration: 60 minutes/);
   assert.equal(field(root, "duration"), undefined);
   await act(async () => {
     field(root, "name").props.onChange({ target: { value: "Arbitrary Untimed" } });
+    field(root, "slug").props.onChange({ target: { value: "arbitrary-untimed" } });
     field(root, "public-summary").props.onChange({ target: { value: "An untimed service." } });
     field(root, "price").props.onChange({ target: { value: "0.20" } });
   });
   await act(async () => root.findByType("form").props.onSubmit({ preventDefault() {} }));
   assert.equal(calls.create[0][0].bookingMode, "untimed");
+  assert.equal(calls.create[0][0].category, "tiktok");
   assert.equal(calls.create[0][0].priceAmount, 20);
   await act(async () => renderer.unmount());
 });
@@ -233,14 +237,13 @@ test("Edit reveals and populates the correct form, then Save and Cancel work", a
   assert.equal(calls.scroll.length, 1);
   assert.deepEqual(calls.scroll[0], [{ block: "start" }]);
   assert.match(root.findByType("form").props.className, /scroll-mt-24/);
-  assert.match(text(root), /Slug: stable-slug/);
+  assert.equal(field(root, "slug").props.value, "stable-slug");
   assert.equal(root.findAll((item) => item.props.name === "booking-mode").length, 0);
-  assert.equal(field(root, "slug"), undefined);
   assert.equal(field(root, "duration"), undefined);
-  assert.deepEqual([field(root, "name").props.value, field(root, "public-summary").props.value, field(root, "price").props.value], [record.name, record.public_summary, "43.21"]);
+  assert.deepEqual([field(root, "name").props.value, field(root, "slug").props.value, field(root, "public-summary").props.value, field(root, "price").props.value], [record.name, record.slug, record.public_summary, "43.21"]);
   await act(async () => field(root, "name").props.onChange({ target: { value: "Edited" } }));
   await act(async () => root.findByType("form").props.onSubmit({ preventDefault() {} }));
-  assert.deepEqual(calls.update, [[{ serviceId: "edit", name: "Edited", publicSummary: record.public_summary, priceAmount: 4321 }]]);
+  assert.deepEqual(calls.update, [[{ serviceId: "edit", name: "Edited", slug: record.slug, publicSummary: record.public_summary, priceAmount: 4321 }]]);
   assert.equal(root.findAllByType("form").length, 0);
 
   await act(async () => editButton.props.onClick());
@@ -308,6 +311,23 @@ test("public Services groups DB cards by booking mode while preserving each grou
   assert.equal(eventsButton.props.disabled, true);
   assert.equal(eventsButton.props.type, "button");
   assert.equal(links.length, 4, "Parties and Events remains non-bookable");
+  await act(async () => renderer.unmount());
+});
+
+test("public Services puts TikTok readings first and routes them through untimed requests", async () => {
+  const active = [
+    service("live", { name: "Live", category: "live" }),
+    service("memo", { name: "Memo", category: "voice_memo", booking_mode: "untimed", duration_minutes: null }),
+    service("tiktok-first", { slug: "tiktok-first", name: "TikTok First", category: "tiktok", booking_mode: "untimed", duration_minutes: null, display_order: 30 }),
+    service("tiktok-second", { slug: "tiktok-second", name: "TikTok Second", category: "tiktok", booking_mode: "untimed", duration_minutes: null, display_order: 40 }),
+  ];
+  const { renderer, root } = await mountPublic(async () => active);
+  const sections = root.findAll((item) => item.type === "section" && item.props["aria-labelledby"]);
+  assert.deepEqual(sections.slice(0, 3).map((item) => item.props["aria-labelledby"]), ["tiktok-readings-heading", "voice-memo-readings-heading", "live-readings-heading"]);
+  const tiktok = root.findByProps({ "aria-labelledby": "tiktok-readings-heading" });
+  assert.match(text(tiktok), /performed publicly during Amanda’s TikTok Live broadcasts.*does not guarantee an immediate reading/);
+  assert.match(text(tiktok), /TikTok First.*TikTok Second/);
+  assert.equal(root.findAllByType("a").find((link) => link.props["data-service-trigger"] === "tiktok-first").props.href, "/services/tiktok-first/request");
   await act(async () => renderer.unmount());
 });
 
