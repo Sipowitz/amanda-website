@@ -162,26 +162,26 @@ export default function Contact() {
             </div>
 
             <div className="rounded-3xl border border-white/10 bg-black/10 p-4 shadow-[0_18px_44px_rgba(22,34,22,0.17),0_4px_12px_rgba(22,34,22,0.06),inset_0_1px_0_rgba(241,232,202,0.12)] backdrop-blur-md sm:p-8 md:p-10">
-              <h2 className="mb-4 text-2xl font-light text-[#f1e8ca] sm:text-3xl">Alternative Payment Methods</h2>
-              <p className="mb-6 text-base leading-7 text-[#f1e8ca]/80">You can also send payments directly to Amanda using any of the following services.</p>
-              <div className="grid gap-4 md:grid-cols-2">
+              <h2 className="mb-3 text-2xl font-light text-[#f1e8ca] sm:text-3xl">Alternative Payment Methods</h2>
+              <p className="mb-4 text-base leading-7 text-[#f1e8ca]/80">You can also send payments directly to Amanda using any of the following services.</p>
+              <div className="grid gap-3 md:grid-cols-2">
                 {paymentMethods.map((method) => (
-                  <div key={method.name} className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.045] p-4 sm:p-5">
-                    <div className="mb-4 flex h-12 items-center">
-                      <span className="flex h-12 w-32 items-center justify-center rounded-lg bg-white px-3 py-2">
-                        <img src={method.logo} alt={method.name} className="max-h-full max-w-full object-contain" />
+                  <div key={method.name} className="min-w-0 rounded-2xl border border-white/10 bg-white/[0.045] p-3 sm:p-4">
+                    <div className="mb-2 flex h-9 items-center">
+                      <span className={`flex h-9 w-[88px] items-center justify-center rounded-md ${method.name === "PayPal" || method.name === "Zelle" ? "bg-[#f1e8ca] px-1" : ""}`}>
+                        <img src={method.logo} alt={method.name} className="max-h-7 w-20 max-w-full object-contain" />
                       </span>
                     </div>
                     <p className="break-all text-base text-[#f1e8ca]">{method.value}</p>
                     {method.href ? (
-                      <a href={method.href} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-[#f1e8ca]/40 px-4 text-sm font-medium text-[#f1e8ca] transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f1e8ca]">Open {method.name} <span className="sr-only">(opens in a new tab)</span></a>
+                      <a href={method.href} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-11 items-center rounded-lg border border-[#f1e8ca]/40 px-4 text-sm font-medium text-[#f1e8ca] transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f1e8ca]">Open {method.name} <span className="sr-only">(opens in a new tab)</span></a>
                     ) : (
-                      <button type="button" onClick={() => copyEmail(method)} aria-label={`Copy ${method.name} email address`} className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-[#f1e8ca]/40 px-4 text-sm font-medium text-[#f1e8ca] transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f1e8ca]">Copy email</button>
+                      <button type="button" onClick={() => copyEmail(method)} aria-label={`Copy ${method.name} email address`} className="mt-2 inline-flex min-h-11 items-center rounded-lg border border-[#f1e8ca]/40 px-4 text-sm font-medium text-[#f1e8ca] transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f1e8ca]">Copy email</button>
                     )}
                   </div>
                 ))}
               </div>
-              <p role="status" aria-live="polite" className="mt-3 min-h-6 text-sm text-[#f1e8ca]">{copyStatus}</p>
+              <p role="status" aria-live="polite" className={`${copyStatus ? "mt-2" : ""} text-sm text-[#f1e8ca]`}>{copyStatus}</p>
               <p className="mt-3 text-base leading-7 text-[#f1e8ca]/80">Please note that direct payments do not automatically create or confirm a booking.</p>
             </div>
 
