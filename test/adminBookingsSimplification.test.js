@@ -25,7 +25,7 @@ const bundle = await rolldown({
     load(id) {
       if (id === '\0service') return `
         export const getAdminBookings = async () => globalThis.adminTest.bookings;
-        export const getAdminBookingPricing = async () => [];
+        export const getAdminBookingPricing = async () => globalThis.adminTest.pricing || [];
         export const updateBookingStatus = async (...args) => globalThis.adminTest.calls.push(args);
         export const setBookingTestClassification = async (...args) => globalThis.adminTest.classificationCalls.push(args);
         export const updateBookingPayment = async () => {};
@@ -67,9 +67,9 @@ function text(node) {
   return (node.children || []).map(text).join('');
 }
 const button = (root, label) => root.findAllByType('button').find((b) => text(b) === label);
-async function mount(t, bookings, filter) {
+async function mount(t, bookings, filter, pricing = []) {
   globalThis.adminTest = {
-    bookings, calls: [], classificationCalls: [], confirmations: [], confirmResult: true,
+    bookings, pricing, calls: [], classificationCalls: [], confirmations: [], confirmResult: true,
     location: {pathname: '/admin/bookings', state: {filter}},
     navigate() { globalThis.adminTest.location = {pathname: '/admin/bookings', state: {}}; },
   };
@@ -197,4 +197,30 @@ test('classification uses the protected admin RPC wrapper rather than a browser 
   assert.match(service, /setBookingTestClassification/);
   assert.match(service, /rpc\(\s*"set_booking_test_classification"/);
   assert.doesNotMatch(service, /from\("bookings"\)\.update\(\{\s*is_test/);
+});
+
+
+test('fully discounted bookings appear with immutable pricing and can be completed', async (t) => {
+  const free = booking('Free', { service_booking_mode_snapshot: 'untimed', availability_slots: null,
+    payment_status: 'waived', payment_method: 'complimentary', payment_provider: null,
+    payment_attempt_status: null, amount_due: 0, amount_paid: 0, paid_at: null });
+  const root = await mount(t, [free, booking('Ordinary')], 'confirmed', [{ booking_id: 'Free',
+    original_amount_minor: 3000, discount_amount_minor: 3000, final_amount_minor: 0,
+    discount_code_snapshot: 'TEST12', discount_percentage_snapshot: 100, currency: 'USD' }]);
+  const card = await expand(root, 'Free');
+  assert.match(text(card), /Original price: \$30\.00/);
+  assert.match(text(card), /Discount: TEST12 \(100%\)/);
+  assert.match(text(card), /Final amount: \$0\.00/);
+  assert.doesNotMatch(text(card), /Square-managed|Paid via Square/);
+  assert.ok(button(card, 'Mark completed'));
+  await act(async () => button(card, 'Mark completed').props.onClick());
+  assert.deepEqual(globalThis.adminTest.calls, [['Free', 'completed']]);
+});
+
+
+test('waived records without zero totals or with a payment attempt remain hidden', async (t) => {
+  const base = {payment_status: 'waived', payment_method: 'complimentary', payment_provider: null, payment_attempt_status: null, amount_due: 0, amount_paid: 0};
+  const root = await mount(t, [booking('Visible', base), booking('Nonzero', {...base, amount_due: 5}), booking('Missing', {...base, amount_paid: null}), booking('Attempt', {...base, payment_provider: 'square', payment_attempt_status: 'processing'})], 'confirmed');
+  assert.match(text(root), /Visible/);
+  assert.doesNotMatch(text(root), /Nonzero|Missing|Attempt/);
 });

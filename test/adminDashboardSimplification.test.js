@@ -175,3 +175,11 @@ test('load failure is explicit and retry restores work', async (t) => {
   assert.match(text(root), /RecoveredMemo/);
   assert.doesNotMatch(text(root), /Failed to load dashboard/);
 });
+
+
+test('fully discounted confirmed readings appear in dashboard workload', async (t) => {
+  const free = memo('Free Reading', {payment_status: 'waived', payment_method: 'complimentary',
+    payment_provider: null, payment_attempt_status: null, amount_due: 0, amount_paid: 0});
+  const {root} = await mount(t, [free]);
+  assert.match(text(section(root, 'Untimed requests awaiting completion')), /Free Reading/);
+});

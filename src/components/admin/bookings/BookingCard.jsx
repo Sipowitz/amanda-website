@@ -14,6 +14,7 @@ import {
   getPaymentStyles,
   getStatusLabel,
   getStatusStyles,
+  isDiscountSettledBooking,
 } from "./bookingDisplay";
 
 function Badge({ children, className }) {
@@ -51,12 +52,13 @@ export default function BookingCard({
   const canCancel = !isDirectPayment || (isSquarePayment &&
     booking.status === "pending_payment" && attemptStatus === "reserved"
   );
-  const canCompleteDirectPayment = isSquarePayment &&
+  const discountSettled = isDiscountSettledBooking(booking);
+  const canCompleteDirectPayment = (isSquarePayment &&
     booking.status === "confirmed" &&
     booking.payment_status === "paid" &&
     booking.payment_method === "square" &&
-    attemptStatus === "completed";
-  const directPaymentState = isDirectPayment
+    attemptStatus === "completed") || (booking.status === "confirmed" && discountSettled);
+  const directPaymentState = isDirectPayment && !discountSettled
     ? getDirectPaymentState(booking, attemptStatus, isTimed, isSquarePayment)
     : null;
   const outstanding = Math.max(
@@ -214,7 +216,7 @@ export default function BookingCard({
                         <p>Original price: {formatMinorCurrency(pricing.original_amount_minor, pricing.currency)}</p>
                         <p>Discount: {pricing.discount_code_snapshot} ({pricing.discount_percentage_snapshot}%)</p>
                         <p>Discount amount: −{formatMinorCurrency(pricing.discount_amount_minor, pricing.currency)}</p>
-                        <p className="font-medium text-[#1f2922]">Paid: {formatMinorCurrency(pricing.final_amount_minor, pricing.currency)}</p>
+                        <p className="font-medium text-[#1f2922]">{discountSettled ? "Final amount" : "Paid"}: {formatMinorCurrency(pricing.final_amount_minor, pricing.currency)}</p>
                       </> : <p>Amount: {formatCurrency(booking.amount_paid)}</p>}
                       {booking.paid_at && <p>Paid on: {formatTimestamp(booking.paid_at)}</p>}
                     </> : <>
@@ -249,7 +251,7 @@ export default function BookingCard({
                     Actions
                   </p>
 
-                  {isDirectPayment ? (attemptStatus !== "completed" && (
+                  {isDirectPayment ? (directPaymentState && attemptStatus !== "completed" && (
                     <span className="text-right text-sm text-[#6d746b]">
                       <span className="block font-medium text-[#465148]">
                         {directPaymentState.label}

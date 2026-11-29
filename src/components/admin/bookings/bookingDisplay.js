@@ -18,9 +18,18 @@ export function matchesBookingSearch(booking, search) {
     .some((value) => value?.toLowerCase().includes(term));
 }
 
+export function isDiscountSettledBooking(booking) {
+  return booking.service_payment_flow_snapshot === "direct_payment" &&
+    booking.payment_status === "waived" && booking.payment_method === "complimentary" &&
+    booking.amount_due != null && Number(booking.amount_due) === 0 &&
+    booking.amount_paid != null && Number(booking.amount_paid) === 0 &&
+    !booking.payment_provider && !booking.payment_attempt_status;
+}
+
 export function isNormalAdminBooking(booking) {
   if (!adminBookingFilters.some(([status]) => status === booking.status)) return false;
   if (booking.service_payment_flow_snapshot !== "direct_payment") return true;
+  if (isDiscountSettledBooking(booking)) return true;
   return booking.payment_provider === "square" && booking.payment_method === "square" &&
     booking.payment_attempt_status === "completed" &&
     ["paid", "refunded", "part_refunded"].includes(booking.payment_status);
