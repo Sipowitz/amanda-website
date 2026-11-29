@@ -17,13 +17,16 @@ const functionSql = (sql, name) => {
 // reimplementation, in an isolated PostgreSQL fixture with their required
 // schema dependencies. It never contacts Supabase or Square.
 test("discount pricing coexists with effective direct-payment lifecycle", { timeout: 600000 }, async (t) => {
-  if (spawnSync("docker", ["image", "inspect", "postgres:17"], { stdio: "ignore" }).status !== 0) {
-    t.skip("Requires Docker with local postgres:17 image.");
+  const dockerAvailable = spawnSync("docker", ["image", "inspect", "postgres:17"], { stdio: "ignore" }).status === 0;
+  const localAvailable = spawnSync("pg_config", ["--bindir"], { stdio: "ignore" }).status === 0;
+  if (!dockerAvailable && !localAvailable) {
+    t.skip("Requires Docker with postgres:17 or local PostgreSQL server binaries.");
     return;
   }
+  const fixtureCommand = dockerAvailable ? "docker" : new URL("../test-support/localPostgresFixture.sh", import.meta.url).pathname;
   const container = `amanda-discount-lifecycle-${randomUUID()}`;
   const exec = (args, input) => new Promise((resolve, reject) => {
-    const child = spawn("docker", args, { stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn(fixtureCommand, args, { stdio: ["pipe", "pipe", "pipe"] });
     let output = "", error = "";
     child.stdout.on("data", (data) => { output += data; });
     child.stderr.on("data", (data) => { error += data; });
@@ -697,4 +700,64 @@ test("discount pricing coexists with effective direct-payment lifecycle", { time
     assert.ok(JSON.parse(await query(`set role anon; select public.create_pending_payment_booking('${ids.voice}','Voice Race','voice-race@example.test',null,'Question',null);`)).booking_id);
     assert.equal(await query('select last_value from private.cutoff_test_calls;'), callsBeforeVoice);
   });
+
+  await t.test("single-use codes serialize redemption, respect Chicago dates, and preserve Square reservations", async () => {
+    const migration = await read("20261129000000_single_use_discounts.sql");
+    await query(`alter table public.services add column category text not null default 'voice_memo'; alter table public.bookings add column is_test boolean not null default false;`);
+    await query(migration);
+    const makeCode = async (code, pct, from = null, until = null) => admin(`select public.save_admin_single_use_code(null,'${code}',${pct},'all','{}',true,${from ? `'${from}'` : 'null'},${until ? `'${until}'` : 'null'},null);`);
+    const quote = async (code) => JSON.parse(await query(`set role anon; select row_to_json(q) from public.quote_direct_payment_discount('${ids.voice}','${code}') q;`));
+    const createReviewed = (code, guard, name) => query(`set role anon; select public.create_discounted_pending_payment_booking('${ids.voice}','${name}','${name}@example.test',null,'Question',null,'${code}','${guard}');`).then(JSON.parse);
+    const chicagoToday = await query("select (clock_timestamp() at time zone 'America/Chicago')::date;");
+    await makeCode('TODAYONLY',100,chicagoToday,chicagoToday);
+    assert.equal((await quote('TODAYONLY')).accepted,true, 'both date boundaries include the selected day');
+    await query(`update public.services set category='tiktok' where id='${ids.voice}';`);
+    assert.equal((await quote('TODAYONLY')).accepted,false, 'Live Readings remain ineligible');
+    await query(`update public.services set category='voice_memo' where id='${ids.voice}';`);
+    await makeCode('FUTUREONE',100,'2999-01-01');
+    await makeCode('PASTONE',100,null,'2000-01-01');
+    assert.equal((await quote('FUTUREONE')).error_code, 'DISCOUNT_SCHEDULED');
+    assert.equal((await quote('PASTONE')).error_code, 'DISCOUNT_EXPIRED');
+    await assert.rejects(makeCode('BADRANGE',100,'2999-01-02','2999-01-01'), /date range/i);
+    const freeCodeId = await makeCode('FREEONCE',100);
+    const freeQuote = await quote('FREEONCE');
+    assert.equal(freeQuote.final_amount_minor, 0);
+    assert.equal((await quote('FREEONCE')).accepted, true, 'quoting does not consume');
+    const [freeA, freeB] = await Promise.all([createReviewed('FREEONCE',freeQuote.review_guard,'freea'),createReviewed('FREEONCE',freeQuote.review_guard,'freeb')]);
+    assert.equal([freeA,freeB].filter((x) => x.discount_settled).length, 1);
+    const free = freeA.discount_settled ? freeA : freeB;
+    assert.equal(await query(`select status||'|'||payment_status||'|'||(amount_due=0)::text||'|'||(select count(*) from private.payment_attempts where booking_id=b.id)||'|'||(select count(*) from private.discount_redemptions where booking_id=b.id) from public.bookings b where id='${free.booking_id}';`), 'confirmed|waived|true|0|1');
+    assert.equal((await quote('FREEONCE')).error_code, 'DISCOUNT_REDEEMED');
+    await assert.rejects(admin(`select public.save_admin_single_use_code('${freeCodeId}','FREEONCE',50,'all','{}',true,null,null,null);`));
+    await makeCode('RETRYFREE',100);
+    const retryQuote = await quote('RETRYFREE');
+    const requestId = randomUUID();
+    const confirmFree = () => query(`set role anon; select public.confirm_free_discounted_booking('${requestId}','${ids.voice}','Retry','retry-free@example.test',null,'Question',null,'RETRYFREE','${retryQuote.review_guard}');`).then(JSON.parse);
+    const [firstConfirmation, secondConfirmation] = await Promise.all([confirmFree(), confirmFree()]);
+    assert.equal(firstConfirmation.booking_id, secondConfirmation.booking_id);
+    assert.equal(await query(`select count(*) from private.discount_redemptions where booking_id='${firstConfirmation.booking_id}';`), '1');
+    await makeCode('PARTONCE',25);
+    const partial = await quote('PARTONCE');
+    const [a,b] = await Promise.all([createReviewed('PARTONCE',partial.review_guard,'parta'),createReviewed('PARTONCE',partial.review_guard,'partb')]);
+    const attempt = async (booking) => query(`select id from private.payment_attempts where booking_id='${booking.booking_id}';`);
+    const [aa,bb] = await Promise.all([attempt(a),attempt(b)]);
+    const process = (booking,id) => query(`set request.jwt.claims='{"role":"service_role"}'; select public.mark_payment_attempt_processing('${booking.booking_id}','${id}','sandbox');`).then(JSON.parse);
+    const results = await Promise.all([process(a,aa),process(b,bb)]);
+    assert.equal(results.filter((x) => x.should_submit).length,1);
+    const winner = results[0].should_submit ? a : b;
+    const winnerAttempt = results[0].should_submit ? aa : bb;
+    assert.equal((await quote('PARTONCE')).error_code,'DISCOUNT_RESERVED');
+    await query(`update private.payment_attempts set status='unknown' where id='${winnerAttempt}';`);
+    assert.equal((await quote('PARTONCE')).error_code,'DISCOUNT_RESERVED', 'unknown outcome keeps its reservation');
+    await query(`update private.payment_attempts set status='processing' where id='${winnerAttempt}';`);
+    await query(`set request.jwt.claims='{"role":"service_role"}'; select public.fail_payment_attempt('${winner.booking_id}','${winnerAttempt}','DECLINED');`);
+    assert.equal((await quote('PARTONCE')).accepted,true, 'definitive failure releases the reservation');
+    const retry = await createReviewed('PARTONCE',(await quote('PARTONCE')).review_guard,'retryone');
+    const retryAttempt = await attempt(retry);
+    assert.equal((await process(retry,retryAttempt)).should_submit,true);
+    await query(`set request.jwt.claims='{"role":"service_role"}'; select public.record_provider_payment_result('square',null,'api.create_payment','${retry.booking_id}','${retryAttempt}','single-payment','sandbox','COMPLETED',1500,'USD');`);
+    assert.equal((await quote('PARTONCE')).error_code,'DISCOUNT_REDEEMED');
+    assert.equal(await query(`select count(*) from private.discount_redemptions where discount_code_id=(select id from private.discount_codes where code='PARTONCE');`),'1');
+  });
+
 });

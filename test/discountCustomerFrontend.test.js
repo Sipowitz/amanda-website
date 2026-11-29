@@ -181,3 +181,42 @@ test("unapplied or rejected codes retain normal direct-payment creation", async 
   await run.submit();
   assert.equal(normal, 1);
 });
+
+test("a fully discounted booking confirms without entering the Square flow", async (t) => {
+  const run = await mount(t, {
+    mode: "untimed", emptySession: true,
+    transport: {
+      quote: async () => ({ ...quote, canonical_code: "FREE", discount_percentage: 100, discount_amount_minor: 8500, final_amount_minor: 0 }),
+      createDiscounted: async () => ({ created: true, bookingId: "123e4567-e89b-42d3-a456-426614174000", discountSettled: true }),
+      create: async () => { throw new Error("normal payment creation must not run"); },
+    },
+  });
+  await changeField(run.root, "discount-code", "FREE");
+  await run.click("Apply");
+  assert.ok(JSON.stringify(run.root.toJSON()).includes("Confirm booking"));
+  await run.submit();
+  const display = JSON.stringify(run.root.toJSON());
+  assert.ok(display.includes("Booking Confirmed"));
+  assert.ok(!display.includes("Loading secure payment"));
+});
+
+
+test("lost free confirmation is retried with the same request after reload", async (t) => {
+  const session = new Map();
+  let firstRequest;
+  const first = await mount(t, { mode: "untimed", emptySession: true, session, transport: {
+    quote: async () => ({ ...quote, canonical_code: "FREE", discount_percentage: 100, discount_amount_minor: 8500, final_amount_minor: 0 }),
+    createDiscounted: async (payload) => { firstRequest = payload; throw new Error("response lost"); },
+  } });
+  await changeField(first.root, "discount-code", "FREE");
+  await first.click("Apply");
+  await first.submit();
+  assert.ok(session.has("amanda:free-discount:voice-memo-reading"));
+  let retried;
+  const reloaded = await mount(t, { mode: "untimed", emptySession: true, session, transport: {
+    createDiscounted: async (payload) => { retried = payload; return { created: true, bookingId: "123e4567-e89b-42d3-a456-426614174000", discountSettled: true }; },
+  } });
+  assert.deepEqual(retried, firstRequest);
+  assert.ok(JSON.stringify(reloaded.root.toJSON()).includes("Booking Confirmed"));
+  assert.equal(session.has("amanda:free-discount:voice-memo-reading"), false);
+});

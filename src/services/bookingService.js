@@ -128,9 +128,10 @@ export async function createDiscountedPendingPaymentBooking({
   discountCode,
   reviewGuard,
   tiktokUsername = null,
+  freeRequestId = null,
 }) {
   const { data, error } = await supabase.rpc(
-    "create_discounted_pending_payment_booking",
+    freeRequestId ? "confirm_free_discounted_booking" : "create_discounted_pending_payment_booking",
     {
       p_service_id: serviceId,
       p_slot_id: slotId || null,
@@ -140,7 +141,7 @@ export async function createDiscountedPendingPaymentBooking({
       p_customer_message: message || null,
       p_discount_code: discountCode,
       p_review_guard: reviewGuard,
-      p_tiktok_username: tiktokUsername,
+      ...(freeRequestId ? { p_request_id: freeRequestId } : { p_tiktok_username: tiktokUsername }),
     },
   );
 
@@ -151,7 +152,7 @@ export async function createDiscountedPendingPaymentBooking({
   if (data?.created === false && data.code === "PRICE_REVIEW_REQUIRED") {
     return { created: false, code: data.code };
   }
-  if (data?.created !== true || !data.booking_id || !data.payment_access_token) {
+  if (data?.created !== true || !data.booking_id || (!data.discount_settled && !data.payment_access_token)) {
     throw new Error("Discounted booking could not be created.");
   }
 
@@ -159,6 +160,7 @@ export async function createDiscountedPendingPaymentBooking({
     created: true,
     bookingId: data.booking_id,
     paymentAccessToken: data.payment_access_token,
+    discountSettled: data.discount_settled === true,
   };
 }
 

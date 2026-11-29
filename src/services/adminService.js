@@ -646,3 +646,15 @@ export async function updateServicePaymentSetting({ serviceId, paymentLinkUrl })
 
   return data;
 }
+
+export async function getAdminSingleUseCodes() {
+  const { data, error } = await supabase.rpc("get_admin_single_use_codes");
+  if (error) throw error;
+  return data || [];
+}
+
+export async function saveAdminSingleUseCode(payload) {
+  const { data, error } = await supabase.rpc("save_admin_single_use_code", payload);
+  if (error) throw error;
+  return data;
+}

@@ -1,3 +1,4 @@
+import { clearFreeDiscountRequest, readFreeDiscountRequest, storeFreeDiscountRequest } from "../services/freeDiscountRecovery";
 import useBusinessClock from "../hooks/useBusinessClock";
 import { isSlotWithinBookingCutoff } from "../utils/slotTime";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -59,6 +60,8 @@ export default function Booking({ expectedMode, modal = false }) {
   const [checkingCleanup, setCheckingCleanup] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [discountSettled, setDiscountSettled] = useState(false);
+  const [recoveryBlocked, setRecoveryBlocked] = useState(false);
   const [paymentIdentity, setPaymentIdentity] = useState(null);
   const [recoveredBookingDetails, setRecoveredBookingDetails] = useState(null);
   const [bookingFormData, setBookingFormData] = useState({
@@ -93,12 +96,14 @@ export default function Booking({ expectedMode, modal = false }) {
         setLoading(true);
         setCheckingCleanup(true);
         setCleanupBlocked(false);
+        setRecoveryBlocked(false);
         setError("");
         setService(null);
         setSlots([]);
         setSelectedDate(null);
         setSelectedSlot(null);
         setSuccess(false);
+        setDiscountSettled(false);
         setPaymentIdentity(null);
         setRecoveredBookingDetails(null);
         setBookingFormData({ name: "", email: "", phone: "", message: "", tiktokUsername: "" });
@@ -116,6 +121,26 @@ export default function Booking({ expectedMode, modal = false }) {
 
         if (!active) return;
         setService(resolvedService);
+        const freeRecovery = readFreeDiscountRequest(window.sessionStorage, serviceSlug, resolvedService.id);
+        if (freeRecovery) {
+          try {
+            entry.freeResolution ||= createDiscountedPendingPaymentBooking(freeRecovery);
+            const recovered = await entry.freeResolution;
+            if (!active) return;
+            clearFreeDiscountRequest(window.sessionStorage, serviceSlug);
+            entry.freeResolution = null;
+            if (recovered.discountSettled) {
+              setDiscountSettled(true);
+              setSuccess(true);
+              return;
+            }
+            setError("The discount changed. Please apply your code again before continuing.");
+          } catch {
+            entry.freeResolution = null;
+            if (active) setRecoveryBlocked(true);
+            return;
+          }
+        }
         if (resolvedService.payment_flow === "direct_payment") {
           const storedIdentity = readPaymentIdentity(
             window.sessionStorage, serviceSlug, resolvedService.id,
@@ -255,7 +280,7 @@ export default function Booking({ expectedMode, modal = false }) {
         return;
       }
       setDiscountState("rejected");
-      setDiscountMessage("This code is unavailable.");
+      setDiscountMessage(({ DISCOUNT_SCHEDULED: "This code is not yet valid.", DISCOUNT_EXPIRED: "This code has expired.", DISCOUNT_REDEEMED: "This code has already been redeemed.", DISCOUNT_RESERVED: "This code is temporarily unavailable." })[quote.error_code] || "This code is unavailable.");
     } catch {
       if (request !== discountRequestRef.current) return;
       setDiscountState("rejected");
@@ -306,32 +331,35 @@ export default function Booking({ expectedMode, modal = false }) {
 
         setSuccess(true);
       } else {
+        const freeDetails = appliedDiscountQuote?.final_amount_minor === 0;
+        const discountRequest = appliedDiscountQuote?.accepted ? {
+          serviceId: service.id, slotId: selectedSlot?.id || null,
+          name: formData.name, email: formData.email, phone: formData.phone,
+          message: formData.message, tiktokUsername: formData.tiktokUsername,
+          discountCode: appliedDiscountQuote.canonical_code,
+          reviewGuard: appliedDiscountQuote.review_guard,
+          freeRequestId: freeDetails ? crypto.randomUUID() : null,
+        } : null;
+        if (freeDetails) storeFreeDiscountRequest(window.sessionStorage, serviceSlug, discountRequest);
         const creation = appliedDiscountQuote?.accepted
-          ? await createDiscountedPendingPaymentBooking({
-            serviceId: service.id,
-            slotId: selectedSlot?.id || null,
-            name: formData.name,
-            email: formData.email,
-            phone: formData.phone,
-            message: formData.message,
-            tiktokUsername: formData.tiktokUsername,
-            discountCode: appliedDiscountQuote.canonical_code,
-            reviewGuard: appliedDiscountQuote.review_guard,
-          })
+          ? await createDiscountedPendingPaymentBooking(discountRequest)
           : await createPendingPaymentBooking({
-            serviceId: service.id,
-            slotId: selectedSlot?.id || null,
-            name: formData.name,
-            email: formData.email,
-            phone: formData.phone,
-            message: formData.message,
-            tiktokUsername: formData.tiktokUsername,
+            serviceId: service.id, slotId: selectedSlot?.id || null,
+            name: formData.name, email: formData.email, phone: formData.phone,
+            message: formData.message, tiktokUsername: formData.tiktokUsername,
           });
+        if (freeDetails) clearFreeDiscountRequest(window.sessionStorage, serviceSlug);
 
         if (creation.created === false && creation.code === "PRICE_REVIEW_REQUIRED") {
           invalidateDiscountQuote({
             message: "The discount changed. Please apply your code again before continuing.",
           });
+          return;
+        }
+        if (creation.discountSettled) {
+          setDiscountSettled(true);
+          setSuccess(true);
+          if (selectedSlot) setSlots((previous) => previous.filter((slot) => slot.id !== selectedSlot.id));
           return;
         }
         const { bookingId, paymentAccessToken } = creation;
@@ -353,6 +381,7 @@ export default function Booking({ expectedMode, modal = false }) {
       }
     } catch (bookingError) {
       console.error("Booking failed:", bookingError);
+      if (readFreeDiscountRequest(window.sessionStorage, serviceSlug, service.id)) { setRecoveryBlocked(true); return; }
       const unavailableSlot = service?.booking_mode === "timed" &&
         (bookingError?.code === "23P01" ||
           /(?:slot.*(?:no longer available|already been booked)|appointment(?: time)?(?:.*conflicts?|.*no longer available)|appointment requires at least 24 hours notice)/i.test(
@@ -427,6 +456,7 @@ export default function Booking({ expectedMode, modal = false }) {
     setSelectedSlot(null);
     setSlots([]);
     setSuccess(false);
+        setDiscountSettled(false);
     setError("");
     try {
       setSlots(await getAvailableSlots());
@@ -516,6 +546,7 @@ export default function Booking({ expectedMode, modal = false }) {
 
       <section className={modal ? "px-4 pb-10 sm:px-8 sm:pb-12" : "px-6 pb-24"}>
         <div className="mx-auto flex w-full max-w-7xl flex-col gap-10">
+          {recoveryBlocked && <div role="alert" className="text-center"><p>We are checking your previous booking. Please retry before making another booking.</p><button type="button" className="admin-button-secondary" onClick={() => setCleanupCheck((value) => value + 1)}>Check booking</button></div>}
           {loading && isTimed && <p role="status" className="text-center text-[#f1e8ca]/70">Loading booking...</p>}
           {cleanupBlocked && isTimed && <div role="status" className="text-center text-[#f1e8ca]/70">
             <p>We’re checking a previous booking session before showing new availability.</p>
@@ -545,7 +576,7 @@ export default function Booking({ expectedMode, modal = false }) {
             </div>
           )}
 
-          {!loading && isTimed && !showingDirectPayment && !cleanupBlocked && (
+          {!loading && isTimed && !showingDirectPayment && !cleanupBlocked && !recoveryBlocked && (
             <>
               <DateSelector
                 todayDate={today}
@@ -556,6 +587,7 @@ export default function Booking({ expectedMode, modal = false }) {
                   setSelectedDate(date);
                   setSelectedSlot(null);
                   setSuccess(false);
+        setDiscountSettled(false);
                   setError("");
                   invalidateDiscountQuote({ clearCode: true });
                 }}
@@ -581,6 +613,7 @@ export default function Booking({ expectedMode, modal = false }) {
                     onSelectSlot={(slot) => {
                       setSelectedSlot(slot);
                       setSuccess(false);
+        setDiscountSettled(false);
                       setError("");
                     }}
                   />
@@ -593,6 +626,7 @@ export default function Booking({ expectedMode, modal = false }) {
                       onCancel={() => {
                         setSelectedSlot(null);
                         setSuccess(false);
+        setDiscountSettled(false);
                         invalidateDiscountQuote({ clearCode: true });
                       }}
                       loading={submitting}
@@ -604,22 +638,22 @@ export default function Booking({ expectedMode, modal = false }) {
                       onDiscountCodeChange={handleDiscountCodeChange}
                       onApplyDiscount={applyDiscountCode}
                       onRemoveDiscount={() => invalidateDiscountQuote({ clearCode: true })}
-                      submitLabel={usesDirectPayment ? "Continue to payment" : undefined}
+                      submitLabel={usesDirectPayment ? (appliedDiscountQuote?.final_amount_minor === 0 ? "Confirm booking" : "Continue to payment") : undefined}
                       formData={bookingFormData}
                       onFormDataChange={setBookingFormData}
                     />
                   )}
 
-                  {success && <BookingSuccess service={service} />}
+                  {success && <BookingSuccess service={service} discountSettled={discountSettled} />}
                 </div>
               )}
             </>
           )}
 
-          {!isTimed && !showingDirectPayment && (
+          {!isTimed && !showingDirectPayment && !recoveryBlocked && (
             <div className={`mx-auto flex w-full max-w-5xl flex-col ${paymentIdentity ? "gap-4 sm:gap-5" : "gap-6 sm:gap-7"}`}>
               {success ? (
-                <BookingSuccess service={service} />
+                <BookingSuccess service={service} discountSettled={discountSettled} />
               ) : (
                 <>
                   <BookingForm
@@ -640,7 +674,7 @@ export default function Booking({ expectedMode, modal = false }) {
                       isTikTokReading={isTikTokReading}
                       submitLabel={
                         service?.payment_flow === "direct_payment"
-                          ? "Continue to payment"
+                          ? (appliedDiscountQuote?.final_amount_minor === 0 ? "Confirm booking" : "Continue to payment")
                           : undefined
                       }
                       formData={bookingFormData}

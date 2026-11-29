@@ -34,6 +34,8 @@ const bundle = await rolldown({
     },
     load(id) {
       if (id === "\0service") return `
+        export const getAdminSingleUseCodes = async () => [];
+        export const saveAdminSingleUseCode = async () => {};
         export const getAdminDiscountCodes = async () => globalThis.discountAdminTest.discounts;
         export const getEligibleDiscountServices = async () => globalThis.discountAdminTest.services;
         export const createAdminDiscountCode = async () => {};

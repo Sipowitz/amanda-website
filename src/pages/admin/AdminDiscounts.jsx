@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { formatLocalTimestamp } from "../../utils/slotTime";
 
+import SingleUseDiscounts from "../../components/admin/SingleUseDiscounts";
 import AdminCard from "../../components/admin/AdminCard";
 import AdminHeader from "../../components/admin/AdminHeader";
 import { useAdminAuth } from "../../contexts/AdminAuthContext";
@@ -43,6 +44,7 @@ function friendlyError(error, fallback) {
 }
 
 export default function AdminDiscounts() {
+  const [tab, setTab] = useState("reusable");
   const [discounts, setDiscounts] = useState([]);
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -201,6 +203,8 @@ export default function AdminDiscounts() {
     <div className="flex flex-col gap-8">
       <AdminHeader title="Discount codes" subtitle="Checkout offers" description="Create and manage customer discount codes without changing historical bookings." onLogout={handleLogout} />
 
+      <div role="tablist" aria-label="Discount type" className="flex gap-3"><button type="button" role="tab" aria-selected={tab === "reusable"} onClick={() => setTab("reusable")} className="admin-button-secondary">Discount Codes</button><button type="button" role="tab" aria-selected={tab === "single"} onClick={() => setTab("single")} className="admin-button-secondary">Single-Use Codes</button></div>
+      {tab === "single" ? <SingleUseDiscounts services={services} /> : <>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="text-sm text-[#5c675e]">Disabled codes stay on record for historical pricing and redemption reporting.</p>
         <button type="button" onClick={openCreate} className="admin-button">Create discount code</button>
@@ -238,6 +242,7 @@ export default function AdminDiscounts() {
         const selectedNames = (discount.selected_service_ids || []).map((id) => serviceNames.get(id) || "Unavailable service");
         return <AdminCard key={discount.id} className="p-5 sm:p-6"><div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h2 className="font-serif text-2xl text-[#202620]">{discount.code}</h2><span className={`rounded-full px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] ${discount.enabled ? "bg-[#e7f2e7] text-[#2f6b38]" : "bg-[#efeee9] text-[#68685f]"}`}>{discount.enabled ? "Enabled" : "Disabled"}</span></div><dl className="mt-4 grid gap-x-7 gap-y-3 text-sm text-[#516051] sm:grid-cols-2 xl:grid-cols-4"><div><dt className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#7a837b]">Discount</dt><dd className="mt-1 font-medium">{discount.percentage_off}% off</dd></div><div><dt className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#7a837b]">Scope</dt><dd className="mt-1 font-medium">{discount.scope === "all" ? "All eligible services" : "Selected services"}</dd></div><div><dt className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#7a837b]">Expiry</dt><dd className="mt-1 font-medium">{formatExpiry(discount.expires_at)}</dd></div><div><dt className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#7a837b]">Uses</dt><dd className="mt-1 font-medium">{discount.uses}</dd></div></dl>{discount.scope === "selected" && <p className="mt-4 text-sm text-[#536058]"><span className="font-medium">Services:</span> {selectedNames.join(", ")}</p>}</div><div className="flex flex-wrap gap-3"><button type="button" onClick={() => openEdit(discount)} className="admin-button-secondary">Edit</button><button type="button" disabled={togglingId === discount.id} onClick={() => toggleEnabled(discount)} className="admin-button-secondary">{togglingId === discount.id ? "Updating…" : discount.enabled ? "Disable" : "Enable"}</button></div></div></AdminCard>;
       })}</div>}
+      </>}
     </div>
   );
 }

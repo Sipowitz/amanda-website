@@ -8,13 +8,16 @@ import test from "node:test";
 const read = (file) => readFile(new URL(`../supabase/migrations/${file}`, import.meta.url), "utf8");
 
 test("discount pricing foundation is authoritative, immutable, and admin-guarded", { timeout: 240000 }, async (t) => {
-  if (spawnSync("docker", ["image", "inspect", "postgres:17"], { stdio: "ignore" }).status !== 0) {
-    t.skip("Requires Docker with local postgres:17 image.");
+  const dockerAvailable = spawnSync("docker", ["image", "inspect", "postgres:17"], { stdio: "ignore" }).status === 0;
+  const localAvailable = spawnSync("pg_config", ["--bindir"], { stdio: "ignore" }).status === 0;
+  if (!dockerAvailable && !localAvailable) {
+    t.skip("Requires Docker with postgres:17 or local PostgreSQL server binaries.");
     return;
   }
+  const fixtureCommand = dockerAvailable ? "docker" : new URL("../test-support/localPostgresFixture.sh", import.meta.url).pathname;
   const container = `amanda-discounts-test-${randomUUID()}`;
   const exec = (args, input) => new Promise((resolve, reject) => {
-    const child = spawn("docker", args, { stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn(fixtureCommand, args, { stdio: ["pipe", "pipe", "pipe"] });
     let output = "", error = "";
     child.stdout.on("data", (data) => { output += data; });
     child.stderr.on("data", (data) => { error += data; });
