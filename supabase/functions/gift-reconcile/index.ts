@@ -1,7 +1,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { giftEvent } from "../_shared/gift-event.ts";
 Deno.serve(async (req) => {
-  const secret = Deno.env.get("GIFT_RECONCILE_SECRET");
+  const secret = Deno.env.get("GIFT_RECONCILE_SECRET") || Deno.env.get("EMAIL_PROCESSOR_SECRET");
   if (
     req.method !== "POST" ||
     !secret ||
