@@ -1,345 +1,453 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
+import { getAdminServices } from "../../services/adminService";
+import AdminCard from "../../components/admin/AdminCard";
+import AdminHeader from "../../components/admin/AdminHeader";
+import IssueGiftForm from "../../components/admin/gifts/IssueGiftForm";
+import GiftManagement from "../../components/admin/gifts/GiftManagement";
+import {
+  giftStatus,
+  statusLabels,
+  paymentMethods,
+  money,
+} from "../../components/admin/gifts/giftDisplay";
+import { getServiceGroups } from "../../components/services/serviceGroups";
+import { useConfirm } from "../../contexts/ConfirmContext";
+import { useToast } from "../../contexts/ToastContext";
+import { useAdminAuth } from "../../contexts/AdminAuthContext";
 async function rpc(name, args = {}) {
   const { data, error } = await supabase.rpc(name, args);
   if (error) throw error;
   return data;
 }
+const badge = "inline-flex rounded-full border px-3 py-1 text-xs font-semibold";
+const badgeColors = {
+  active: "border-[#c5dac4] bg-[#e7f2e7] text-[#2f6b38]",
+  redeemed: "border-[#cbd9e5] bg-[#edf3f8] text-[#3c586c]",
+  revoked: "border-[#efcccc] bg-[#f8e7e7] text-[#9a3a3a]",
+  blocked: "border-[#e8d9ac] bg-[#fbf3d9] text-[#775c21]",
+};
 export default function AdminGifts() {
-  const [issueRequest, setIssueRequest] = useState(() => crypto.randomUUID());
-  const [tab, T] = useState("Certificates"),
-    [data, D] = useState(null),
-    [query, Q] = useState(""),
-    [filter, F] = useState("all"),
-    [error, E] = useState(""),
-    [busy, B] = useState(false),
-    [issue, I] = useState(false);
+  const [data, setData] = useState(null),
+    [services, setServices] = useState([]),
+    [tab, setTab] = useState("Certificates"),
+    [query, setQuery] = useState(""),
+    [filter, setFilter] = useState("all"),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false),
+    [issue, setIssue] = useState(false);
+  const lock = useRef(false),
+    requestId = useRef(crypto.randomUUID());
+  const confirm = useConfirm(),
+    toast = useToast(),
+    { logout } = useAdminAuth();
   async function load() {
-    D(await rpc("admin_gifts"));
+    const [gifts, catalogue] = await Promise.all([
+      rpc("admin_gifts"),
+      getAdminServices(),
+    ]);
+    const settings = new Map(gifts.services.map((s) => [s.id, s]));
+    setServices(
+      catalogue
+        .filter((s) => settings.has(s.id))
+        .map((s) => ({ ...s, ...settings.get(s.id) })),
+    );
+    setData(gifts);
   }
   useEffect(() => {
-    load().catch((e) => E(e.message));
+    load().catch((e) => setError(e.message));
   }, []);
-  async function act(fn) {
-    if (busy) return;
-    B(true);
-    E("");
+  async function act(fn, success) {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setError("");
     try {
-      await fn();
+      if ((await fn()) === false) return;
+      if (success) toast.success(success);
       await load();
     } catch (e) {
-      E(e.message);
+      setError(e.message || "Unable to complete this action.");
+      toast.error(e.message || "Unable to complete this action.");
     } finally {
-      B(false);
+      lock.current = false;
+      setBusy(false);
     }
   }
-  const [slots, setSlots] = useState([]);
-  async function loadSlots() {
-    const { data, error } = await supabase
-      .from("availability_slots")
-      .select("id,starts_at")
-      .eq("is_available", true)
-      .gte("starts_at", new Date(Date.now() + 86400000).toISOString())
-      .order("starts_at");
+  const certificates = data?.certificates || [];
+  const shown = certificates.filter(
+    (c) =>
+      (filter === "all" || filter === giftStatus(c)) &&
+      [
+        c.code,
+        c.service_name_snapshot,
+        c.purchaser_name,
+        c.purchaser_email,
+        c.recipient_name,
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.toLowerCase()),
+  );
+  async function download(c) {
+    const { data: pdf, error } = await supabase.functions.invoke("gift-pdf", {
+      body: { id: c.id },
+    });
     if (error) throw error;
-    setSlots(data);
+    const url = URL.createObjectURL(pdf);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "gift-certificate.pdf";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
-  const services = data?.services || [];
   return (
-    <section className="grid gap-5">
-      <h1 className="font-serif text-4xl">Gift Certificates</h1>
-      <nav>
-        {["Certificates", "Settings"].map((x) => (
+    <section className="grid gap-7">
+      <AdminHeader
+        title="Gift Certificates"
+        subtitle="Gifts & readings"
+        description="Manage certificates, purchases and delivery, or choose which readings are available as gifts."
+        onLogout={logout}
+      />
+      <nav aria-label="Gift certificate sections" className="flex gap-2">
+        {["Certificates", "Settings"].map((name) => (
           <button
-            key={x}
-            className="admin-button-secondary mr-2"
-            aria-pressed={tab === x}
-            onClick={() => T(x)}
+            key={name}
+            aria-pressed={tab === name}
+            onClick={() => setTab(name)}
+            className={tab === name ? "admin-button" : "admin-button-secondary"}
           >
-            {x}
+            {name}
           </button>
         ))}
       </nav>
-      <p role="alert">{error}</p>
+      {error && (
+        <p
+          role="alert"
+          className="rounded-xl border border-[#efcccc] bg-[#f8e7e7] p-4 text-sm text-[#9a3a3a]"
+        >
+          {error}
+        </p>
+      )}
+      {!data && (
+        <p role="status" className="text-sm text-[#5c645c]">
+          Loading gift certificates…
+        </p>
+      )}
       {tab === "Settings" ? (
-        services.map((s) => (
-          <label key={s.id}>
-            <input
-              type="checkbox"
-              disabled={busy}
-              checked={s.enabled}
-              onChange={(e) =>
-                act(() =>
-                  rpc("set_gift_sales", {
-                    p_service: s.id,
-                    p_enabled: e.target.checked,
-                  }),
-                )
-              }
-            />{" "}
-            {s.name}
-            {!s.active && " (inactive)"}
-          </label>
-        ))
+        <>
+          <p className="max-w-3xl text-sm leading-6 text-[#5c645c]">
+            Choose which readings can be purchased as gifts. Disabling new sales
+            does not invalidate existing certificates. Inactive services are
+            unavailable for new purchases even when gift sales are enabled.
+          </p>
+          {getServiceGroups(services).map((group) => (
+            <section key={group.id}>
+              <h2 className="mb-4 font-serif text-2xl text-[#273128]">
+                {group.title}
+              </h2>
+              <div className="grid gap-4 lg:grid-cols-2">
+                {group.services.map((s) => (
+                  <AdminCard key={s.id} className="p-5 sm:p-6">
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <h3 className="font-serif text-xl text-[#273128]">
+                          {s.name}
+                        </h3>
+                        <p className="mt-2 text-sm text-[#5c645c]">
+                          {money(s.price_amount)}
+                        </p>
+                      </div>
+                      <span
+                        className={
+                          badge +
+                          " " +
+                          badgeColors[
+                            s.enabled && s.active ? "active" : "blocked"
+                          ]
+                        }
+                      >
+                        {!s.active
+                          ? "Inactive"
+                          : s.enabled
+                            ? "Enabled"
+                            : "Disabled"}
+                      </span>
+                    </div>
+                    <label className="mt-5 flex items-center gap-3 text-sm font-medium text-[#344034]">
+                      <input
+                        className="admin-checkbox shrink-0"
+                        type="checkbox"
+                        checked={s.enabled}
+                        disabled={busy}
+                        onChange={(e) => {
+                          const enabled = e.target.checked;
+                          act(
+                            () =>
+                              rpc("set_gift_sales", {
+                                p_service: s.id,
+                                p_enabled: enabled,
+                              }),
+                            `Gift sales ${enabled ? "enabled" : "disabled"} for ${s.name}.`,
+                          );
+                        }}
+                      />
+                      Enable gift certificate purchases
+                    </label>
+                    <p className="mt-3 text-sm text-[#5c645c]">
+                      {!s.active
+                        ? "This service is inactive. Reactivating it is required before new gift purchases."
+                        : s.enabled
+                          ? "Available for new gift certificate purchases."
+                          : "Unavailable for new gift certificate purchases."}
+                    </p>
+                  </AdminCard>
+                ))}
+              </div>
+            </section>
+          ))}
+          {busy && (
+            <p role="status" className="text-sm text-[#5c645c]">
+              Saving settings…
+            </p>
+          )}
+        </>
       ) : (
         <>
-          <button onClick={() => I(!issue)} className="admin-button-secondary">
-            Issue certificate
-          </button>
+          {data && (
+            <div className="grid gap-4 sm:grid-cols-3">
+              {[
+                [
+                  "Available certificates",
+                  certificates.filter((c) => giftStatus(c) === "active").length,
+                ],
+                [
+                  "Redeemed certificates",
+                  certificates.filter((c) => giftStatus(c) === "redeemed")
+                    .length,
+                ],
+                [
+                  "Total certificate sales",
+                  money(
+                    certificates.reduce(
+                      (sum, c) => sum + Number(c.amount || 0),
+                      0,
+                    ),
+                  ),
+                ],
+              ].map(([label, value]) => (
+                <AdminCard key={label} className="p-5">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-[#5c645c]">
+                    {label}
+                  </p>
+                  <p className="mt-3 font-serif text-3xl text-[#273128]">
+                    {value}
+                  </p>
+                  {label === "Total certificate sales" && (
+                    <p className="mt-2 text-xs text-[#687169]">
+                      Gross recorded sales before refunds and reversals.
+                    </p>
+                  )}
+                </AdminCard>
+              ))}
+            </div>
+          )}
+          <div>
+            <button
+              className="admin-button"
+              disabled={!data || busy || issue}
+              onClick={() => setIssue(true)}
+            >
+              Issue Certificate
+            </button>
+          </div>
           {issue && (
-            <form
-              className="grid gap-3"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const f = Object.fromEntries(new FormData(e.currentTarget));
+            <IssueGiftForm
+              services={services}
+              busy={busy}
+              onCancel={() => setIssue(false)}
+              onIssue={(fields) =>
                 act(async () => {
                   await rpc("issue_manual_gift", {
-                    p_request: issueRequest,
-                    p_service: f.service,
-                    p_details: f,
-                    p_method: f.method,
+                    p_request: requestId.current,
+                    p_service: fields.service,
+                    p_details: fields,
+                    p_method: fields.method,
                     p_amount:
-                      f.method === "complimentary"
+                      fields.method === "complimentary"
                         ? 0
-                        : Math.round(Number(f.amount) * 100),
-                    p_send: !!f.send,
+                        : Math.round(Number(fields.amount) * 100),
+                    p_send: !!fields.send,
                   });
-                  I(false);
-                  setIssueRequest(crypto.randomUUID());
-                });
-              }}
-            >
-              <select name="service" required>
-                {services
-                  .filter((s) => s.active)
-                  .map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
+                  setIssue(false);
+                  requestId.current = crypto.randomUUID();
+                }, "Certificate issued.")
+              }
+            />
+          )}
+          <AdminCard className="p-5">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+              <label className="grid flex-1 gap-2 text-sm font-medium text-[#344034]">
+                Search certificates
+                <input
+                  className="admin-input w-full"
+                  placeholder="Code, service, purchaser or recipient"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </label>
+              <label className="grid gap-2 text-sm font-medium text-[#344034]">
+                Status
+                <select
+                  className="admin-select w-full sm:w-48"
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value)}
+                >
+                  <option value="all">All statuses</option>
+                  {Object.entries(statusLabels).map(([key, label]) => (
+                    <option key={key} value={key}>
+                      {label}
                     </option>
                   ))}
-              </select>
-              {[
-                ["name", "Purchaser name"],
-                ["email", "Purchaser email"],
-                ["recipient", "Recipient name"],
-                ["message", "Personal message"],
-                ["reference", "Payment reference"],
-                ["note", "Internal note"],
-              ].map(([key, label]) => (
-                <label key={key}>
-                  {label}{" "}
-                  <input
-                    name={key}
-                    required={["name", "email"].includes(key)}
-                    type={key === "email" ? "email" : "text"}
-                  />
-                </label>
+                </select>
+              </label>
+            </div>
+          </AdminCard>
+          {!!data?.exceptions.length && (
+            <AdminCard className="p-5">
+              <h2 className="font-serif text-xl text-[#775c21]">
+                Payment exceptions
+              </h2>
+              {data.exceptions.map((x) => (
+                <p
+                  key={x.attempt}
+                  className="mt-3 break-words text-sm text-[#775c21]"
+                >
+                  {x.email} ·{" "}
+                  {x.status === "unknown"
+                    ? "Payment outcome unknown"
+                    : "Payment processing"}
+                </p>
               ))}
-              <select name="method">
-                {[
-                  "paypal",
-                  "venmo",
-                  "cash_app",
-                  "zelle",
-                  "cash",
-                  "other",
-                  "complimentary",
-                ].map((x) => (
-                  <option key={x} value={x}>
-                    {x.replace("_", " ")}
-                  </option>
-                ))}
-              </select>
-              <label>
-                Actual USD received{" "}
-                <input type="number" name="amount" step=".01" min="0" />
-              </label>
-              <label>
-                <input type="checkbox" name="send" defaultChecked /> Email now
-              </label>
-              <button disabled={busy}>Issue</button>
-            </form>
+            </AdminCard>
           )}
-          <input
-            aria-label="Search certificates"
-            placeholder="Search by code, name, email or service"
-            value={query}
-            onChange={(e) => Q(e.target.value)}
-          />
-          <select
-            aria-label="Status"
-            value={filter}
-            onChange={(e) => F(e.target.value)}
-          >
-            {["all", "active", "redeemed", "blocked", "revoked"].map((x) => (
-              <option key={x}>{x}</option>
-            ))}
-          </select>
-          {data?.exceptions.map((x) => (
-            <p key={x.attempt}>
-              Payment {x.status} · {x.email} · {x.attempt}
+          {data && !shown.length && (
+            <p className="text-sm text-[#5c645c]">
+              No certificates match your search.
             </p>
-          ))}
-          {data?.certificates
-            .filter(
-              (c) =>
-                (filter === "all" ||
-                  filter === (c.booking_id ? "redeemed" : c.state)) &&
-                [
-                  c.code,
-                  c.purchaser_email,
-                  c.service_name_snapshot,
-                  c.purchaser_name,
-                  c.recipient_name,
-                ]
-                  .join(" ")
-                  .toLowerCase()
-                  .includes(query.toLowerCase()),
-            )
-            .map((c) => (
-              <article className="rounded-xl border p-4" key={c.id}>
-                <h2>
-                  {c.service_name_snapshot} · {c.code}
-                </h2>
-                <p>
-                  {c.purchaser_name} · {c.purchaser_email}{" "}
-                  {c.recipient_name && " · For " + c.recipient_name}
-                </p>
-                <p>
-                  {new Date(c.issued_at).toLocaleDateString()} · $
-                  {(c.amount / 100).toFixed(2)} · {c.payment_method} · {c.state}{" "}
-                  · Email {c.delivery || "not requested"}
-                </p>
-                {c.adjustments?.map((a) => (
-                  <p key={a.object_id + a.state}>
-                    {a.kind} · {a.state} · ${(a.amount_minor / 100).toFixed(2)}
+          )}
+          {shown.map((c) => (
+            <AdminCard key={c.id} className="p-5 sm:p-7">
+              <div className="flex flex-col items-start justify-between gap-3 sm:flex-row">
+                <div>
+                  <h2 className="font-serif text-2xl text-[#273128]">
+                    {c.service_name_snapshot}
+                  </h2>
+                  <p className="mt-2 break-all font-mono text-base font-semibold text-[#48684f]">
+                    {c.code}
                   </p>
-                ))}
-                {c.booking_id && (
-                  <a href={"/admin/bookings?booking=" + c.booking_id}>
-                    Redemption booking {c.booking_id}
-                  </a>
-                )}
-                <div className="flex flex-wrap gap-4">
-                  <button
-                    onClick={() =>
-                      act(() => navigator.clipboard.writeText(c.code))
-                    }
-                  >
-                    Copy code
-                  </button>
-                  <button
-                    disabled={busy}
-                    onClick={() =>
-                      act(() => rpc("admin_resend_gift", { p_cert: c.id }))
-                    }
-                  >
-                    Resend email
-                  </button>
-                  <button
-                    onClick={() =>
-                      act(async () => {
-                        const { data: pdf, error } =
-                          await supabase.functions.invoke("gift-pdf", {
-                            body: { id: c.id },
-                          });
-                        if (error) throw error;
-                        const url = URL.createObjectURL(pdf);
-                        const a = document.createElement("a");
-                        a.href = url;
-                        a.download = "gift-certificate.pdf";
-                        a.click();
-                        setTimeout(() => URL.revokeObjectURL(url), 1000);
-                      })
-                    }
-                  >
-                    Download PDF
-                  </button>
                 </div>
-                {c.booking_id && (
-                  <details
-                    onToggle={(e) => {
-                      if (e.currentTarget.open)
-                        loadSlots().catch((e) => E(e.message));
-                    }}
-                  >
-                    <summary>Reschedule appointment</summary>
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        const f = new FormData(e.currentTarget);
-                        act(() =>
-                          rpc("reschedule_gift_booking", {
-                            p_cert: c.id,
-                            p_slot: f.get("slot"),
-                            p_reason: f.get("reason"),
-                          }),
-                        );
-                      }}
-                    >
-                      <select name="slot" required>
-                        {slots.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {new Date(s.starts_at).toLocaleString()}
-                          </option>
-                        ))}
-                      </select>
-                      <input name="reason" placeholder="Reason" required />
-                      <button disabled={busy}>Reschedule</button>
-                    </form>
-                  </details>
-                )}
-                <details>
-                  <summary>Manage certificate</summary>
-                  <form
-                    className="grid gap-2"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      const f = Object.fromEntries(
-                        new FormData(e.currentTarget),
-                      );
-                      act(() =>
-                        rpc("manage_gift", {
-                          p_id: c.id,
-                          p_reason: f.reason,
-                          p_action: f.action,
-                          p_service: f.service || null,
-                          p_refund: f.amount
-                            ? Math.round(Number(f.amount) * 100)
-                            : null,
-                        }),
-                      );
-                    }}
-                  >
-                    <select name="action">
-                      <option value="revoke">Revoke</option>
-                      <option value="replace">Replace</option>
-                      {c.state==="blocked" && <option value="release">Resolve review and allow redemption</option>}
-                      <option value="refund">Record external refund</option>
-                    </select>
-                    <select name="service">
-                      <option value="">Replacement service</option>
-                      {services
-                        .filter((s) => s.active)
-                        .map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.name}
-                          </option>
-                        ))}
-                    </select>
-                    <input
-                      name="amount"
-                      placeholder="Refund amount USD"
-                      type="number"
-                      step=".01"
-                      min=".01"
-                    />
-                    <input required name="reason" placeholder="Reason" />
-                    <button disabled={busy}>Apply action</button>
-                  </form>
-                </details>
-              </article>
-            ))}
+                <span className={badge + " " + badgeColors[giftStatus(c)]}>
+                  {statusLabels[giftStatus(c)] || c.state}
+                </span>
+              </div>
+              <dl className="mt-6 grid gap-x-8 gap-y-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                {[
+                  ["Purchaser", c.purchaser_name],
+                  ["Email", c.purchaser_email],
+                  ["Recipient", c.recipient_name || "Not specified"],
+                  ["Issued", new Date(c.issued_at).toLocaleDateString()],
+                  ["Amount received", money(c.amount)],
+                  [
+                    "Payment method",
+                    paymentMethods[c.payment_method] || c.payment_method,
+                  ],
+                  [
+                    "Email delivery",
+                    {
+                      sent: "Sent",
+                      queued: "Queued",
+                      processing: "Sending",
+                      failed: "Failed — resend available",
+                    }[c.delivery] || "Not requested",
+                  ],
+                ].map(([label, value]) => (
+                  <div key={label} className="min-w-0">
+                    <dt className="text-xs font-semibold uppercase tracking-wide text-[#687169]">
+                      {label}
+                    </dt>
+                    <dd className="mt-1 break-words text-[#273128]">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              {c.booking_id && (
+                <Link
+                  className="admin-button-secondary mt-5 inline-flex !text-[#3d5142]"
+                  to={"/admin/bookings?booking=" + c.booking_id}
+                >
+                  View redemption booking
+                </Link>
+              )}
+              {c.booking_id && c.state !== "active" && (
+                <p className="mt-4 text-sm text-[#775c21]">
+                  Certificate lifecycle status{" "}
+                  {statusLabels[c.state] || c.state}. The original redemption
+                  remains recorded.
+                </p>
+              )}
+              {c.adjustments?.map((a) => (
+                <p
+                  key={a.object_id + a.state}
+                  className="mt-3 text-sm text-[#775c21]"
+                >
+                  {a.kind === "refund" ? "Refund" : "Dispute"} · {a.state} ·{" "}
+                  {money(a.amount_minor)}
+                </p>
+              ))}
+              <div className="mt-6 flex flex-wrap gap-3">
+                <button
+                  className="admin-button-secondary"
+                  disabled={busy}
+                  onClick={() =>
+                    act(
+                      () => navigator.clipboard.writeText(c.code),
+                      "Certificate code copied.",
+                    )
+                  }
+                >
+                  Copy Code
+                </button>
+                <button
+                  className="admin-button-secondary"
+                  disabled={busy}
+                  onClick={() => act(() => download(c))}
+                >
+                  Download PDF
+                </button>
+                <button
+                  className="admin-button-secondary"
+                  disabled={busy || c.state !== "active"}
+                  onClick={() =>
+                    act(
+                      () => rpc("admin_resend_gift", { p_cert: c.id }),
+                      "Certificate email queued for delivery.",
+                    )
+                  }
+                >
+                  Resend Email
+                </button>
+              </div>
+              <GiftManagement
+                certificate={c}
+                services={services}
+                busy={busy}
+                act={act}
+                rpc={rpc}
+                confirm={confirm}
+              />
+            </AdminCard>
+          ))}
         </>
       )}
     </section>
