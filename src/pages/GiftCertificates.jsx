@@ -1,3 +1,6 @@
+import ServiceCard from "../components/services/ServiceCard";
+import { getServiceGroups } from "../components/services/serviceGroups";
+import { getActiveServices } from "../services/bookingService";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase";
@@ -45,21 +48,19 @@ export default function GiftCertificates() {
   const [cardReady, setCardReady] = useState(false),
     card = useRef(null),
     lock = useRef(false);
+  const purchaseForm = useRef(null);
+  const serviceGroups = getServiceGroups(services || []);
   const service = services?.find((s) => s.id === selected);
   useEffect(() => {
     let alive = true;
-    supabase.rpc("gift_services").then(({ data, error }) => {
+    Promise.all([supabase.rpc("gift_services"), getActiveServices()]).then(([{data, error}, catalogue]) => {
       if (!alive) return;
-      if (error) {
-        setFeedback("Services could not be loaded.");
-        return;
-      }
-      setServices(data);
-      setSelected(
-        (data.find((s) => s.slug === params.get("service")) || data[0])?.id ||
-          "",
-      );
-    });
+      if (error) throw error;
+      const eligible = new Map(data.map(service => [service.id, service]));
+      const offered = catalogue.filter(service => eligible.has(service.id)).map(service => ({...service, ...eligible.get(service.id)}));
+      setServices(offered);
+      setSelected((offered.find(service => service.slug === params.get("service")) || offered[0])?.id || "");
+    }).catch(() => { if (alive) setFeedback("Services could not be loaded."); });
     return () => {
       alive = false;
     };
@@ -195,46 +196,22 @@ export default function GiftCertificates() {
           )}
           {!identity && !!services?.length && (
             <section aria-labelledby="purchase-gift-heading" className="mb-16">
-              <h2
-                id="purchase-gift-heading"
-                className="text-3xl font-light md:text-4xl"
-              >
-                Choose a reading to give
-              </h2>
-              <div
-                className="mt-8 grid gap-6 sm:grid-cols-2"
-                role="group"
-                aria-label="Gift certificate services"
-              >
-                {services.map((s) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    aria-pressed={selected === s.id}
-                    onClick={() => setSelected(s.id)}
-                    className={
-                      cardClass +
-                      " text-left transition hover:border-[#f1e8ca]/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f1e8ca] " +
-                      (selected === s.id ? "border-[#f1e8ca]/60" : "")
-                    }
-                  >
-                    <span className="block text-3xl font-light">{s.name}</span>
-                    <span className="mt-3 block text-2xl font-light">
-                      {(s.price_amount / 100).toLocaleString("en-US", {
-                        style: "currency",
-                        currency: "USD",
-                      })}
-                    </span>
-                    <span className="mt-5 block text-sm text-[#f1e8ca]/75">
-                      {selected === s.id ? "Selected" : "Select reading"}
-                    </span>
-                  </button>
-                ))}
+              <h2 id="purchase-gift-heading" className="sr-only">Choose a reading to give</h2>
+              <div className="space-y-16">
+                {serviceGroups.map(group => <section key={group.id} aria-labelledby={group.id + "-gift-heading"}>
+                  <h2 id={group.id + "-gift-heading"} className="text-3xl font-light md:text-4xl">{group.title}</h2>
+                  {group.description && <p className="mt-3 max-w-3xl text-lg leading-[1.8] text-[#f1e8ca]/75">{group.description}</p>}
+                  <div className="mt-8 space-y-6">
+                    {group.services.map((offering, index) => <ServiceCard key={offering.id} service={offering} index={index} selected={selected === offering.id} onPurchaseGift={() => {
+                      setSelected(offering.id);
+                      purchaseForm.current?.scrollIntoView({behavior: "smooth", block: "start"});
+                      purchaseForm.current?.focus({preventScroll: true});
+                    }} />)}
+                  </div>
+                </section>)}
               </div>
-              <form onSubmit={buy} className={cardClass + " mt-6 grid gap-6"}>
-                <h3 className="text-2xl font-light md:text-3xl">
-                  Your gift certificate
-                </h3>
+              <form ref={purchaseForm} tabIndex={-1} aria-labelledby="selected-gift-heading" onSubmit={buy} className={cardClass + " mt-16 grid scroll-mt-28 gap-6 focus:outline-none"}>
+                <div><p className="mb-3 text-sm uppercase tracking-[0.18em] text-[#f1e8ca]/75">Selected gift certificate</p><h2 id="selected-gift-heading" className="font-serif text-3xl font-light md:text-4xl">{service?.name}</h2><p className="mt-3 text-2xl font-light">{((service?.price_amount || 0) / 100).toLocaleString("en-US", {style: "currency", currency: "USD"})}</p></div>
                 <div className="grid gap-6 sm:grid-cols-2">
                   {[
                     ["name", "Your name"],
