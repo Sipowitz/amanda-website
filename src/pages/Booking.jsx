@@ -596,7 +596,7 @@ export default function Booking({ expectedMode, modal = false }) {
                   setSuccess(false);
         setDiscountSettled(false);
                   setError("");
-                  invalidateDiscountQuote({ clearCode: true });
+                  if (!appliedDiscountQuote?.gift) invalidateDiscountQuote({ clearCode: true });
                 }}
               />
 
@@ -634,7 +634,7 @@ export default function Booking({ expectedMode, modal = false }) {
                         setSelectedSlot(null);
                         setSuccess(false);
         setDiscountSettled(false);
-                        invalidateDiscountQuote({ clearCode: true });
+                        if (!appliedDiscountQuote?.gift) invalidateDiscountQuote({ clearCode: true });
                       }}
                       loading={submitting}
                       showDiscountCode={usesDirectPayment && !isTikTokReading}

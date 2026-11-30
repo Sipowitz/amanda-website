@@ -99,6 +99,7 @@ export async function mount(t, { mode = "timed", serviceSlug, state = "failed", 
     clearInterval: (id) => { intervals[id] = null; },
     Square: square || { payments: () => ({ card: async () => ({ attach: async () => {}, destroy: async () => {}, tokenize: async () => ({ status: "OK", token: "source" }) }) }) },
   };
+  globalThis.sessionStorage = window.sessionStorage;
   globalThis.checkoutHarness = {
     slug, service: async () => service,
     lease: async () => ({ cleanupCapability: "c".repeat(64), expiresAt: "2099-01-01T00:00:00Z", renewAfterSeconds: 60 }),
