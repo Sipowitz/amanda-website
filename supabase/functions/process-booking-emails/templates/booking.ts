@@ -53,7 +53,7 @@ function getConfirmationPaymentDetails(payload: Record<string, unknown>) {
   const paymentSettled =
     ["paid", "waived"].includes(paymentStatus) || amountDue <= amountPaid;
   const directPayment = payload.direct_payment === true;
-  const amountLabel = directPayment
+  const amountLabel = payload.gift_certificate ? "Gift certificate · amount due" : directPayment
     ? "Payment received"
     : amountPaid > 0 || paymentSettled ? "Amount remaining" : "Amount due";
   const amountValue = formatCurrency(
@@ -146,16 +146,16 @@ export function buildBookingRequestAdminEmail(
   const customerMessage = String(payload.customer_message ?? "");
   const tiktokUsername = String(payload.tiktok_username ?? "");
   const directPayment = payload.direct_payment === true;
-  const introduction = directPayment
+  const introduction = payload.gift_certificate ? "A gift certificate booking has been confirmed." : directPayment
     ? "A new paid booking has been confirmed through the website."
     : "A new booking request has been submitted through the website.";
 
-  const subject = directPayment
+  const subject = payload.gift_certificate ? "Gift certificate booking confirmed" : directPayment
     ? `New paid booking from ${details.customerName || "a customer"}`
     : `New booking request from ${details.customerName || "a customer"}`;
 
   const text = [
-    directPayment
+    payload.gift_certificate ? "A gift certificate booking has been confirmed." : directPayment
       ? "A new paid booking has been confirmed."
       : "A new booking request has been received.",
     "",
@@ -164,7 +164,7 @@ export function buildBookingRequestAdminEmail(
     `Phone: ${customerPhone || "Not provided"}`,
     tiktokUsername ? `TikTok username: @${tiktokUsername}` : "",
     `Service: ${details.serviceName}`,
-    directPayment ? "Payment: Received" : "",
+    payload.gift_certificate ? "Covered by gift certificate" : directPayment ? "Payment: Received" : "",
     details.hasAppointment ? `Date: ${details.slotDate}` : "",
     details.hasAppointment ? `Time: ${details.slotTime}` : "",
     `Message: ${customerMessage || "No message supplied"}`,
@@ -173,7 +173,7 @@ export function buildBookingRequestAdminEmail(
   ].filter(Boolean).join("\n");
 
   const html = getEmailLayout({
-    eyebrow: directPayment ? "New Paid Booking" : "New Booking Request",
+    eyebrow: payload.gift_certificate ? "Gift Certificate Booking" : directPayment ? "New Paid Booking" : "New Booking Request",
     heading: details.customerName || "New customer",
     body: `
       <p style="margin: 0;">
@@ -185,7 +185,7 @@ export function buildBookingRequestAdminEmail(
       { label: "Telephone", value: customerPhone || "Not provided" },
       ...(tiktokUsername ? [{ label: "TikTok username", value: `@${tiktokUsername}` }] : []),
       ...getBookingDetailRows(details),
-      ...(directPayment ? [{ label: "Payment", value: "Received" }] : []),
+      ...(directPayment ? [{ label: "Payment", value: payload.gift_certificate ? "Gift certificate" : "Received" }] : []),
       { label: "Message", value: customerMessage || "No message supplied" },
     ],
     buttonLabel: "Open Admin Area",

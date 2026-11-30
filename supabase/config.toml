@@ -28,3 +28,15 @@ enabled = true
 verify_jwt = false
 import_map = "./functions/square-webhook/deno.json"
 entrypoint = "./functions/square-webhook/index.ts"
+
+[functions.gift-payment]
+verify_jwt = true
+
+[functions.gift-pdf]
+verify_jwt = true
+
+[functions.gift-delivery]
+verify_jwt = false
+
+[functions.gift-reconcile]
+verify_jwt = false

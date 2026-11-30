@@ -7,6 +7,7 @@ const links = [
   { label: "Services", path: "/admin/services", icon: "✧" },
   { label: "Bookings", path: "/admin/bookings", icon: "▣" },
   { label: "Availability", path: "/admin/availability", icon: "◇" },
+  { label: "Gift Certificates", path: "/admin/gift-certificates", icon: "✧" },
   { label: "Discount codes", path: "/admin/discounts", icon: "✦" },
   { label: "Settings", path: "/admin/settings", icon: "⚙" },
 ];

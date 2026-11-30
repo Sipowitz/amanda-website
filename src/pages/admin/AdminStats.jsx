@@ -127,7 +127,7 @@ export default function AdminStats() {
       <AdminHeader
         title="Stats"
         subtitle="Business reporting"
-        description="Paid booking value and volume across the same reporting periods."
+        description="Net revenue and paid booking volume across the same reporting periods."
       />
 
       {!stats && !error ? <AdminCard className="p-8"><p className="text-sm text-[#687169]">Loading statistics...</p></AdminCard>
@@ -164,7 +164,7 @@ export default function AdminStats() {
           </section>
 
           <section aria-label="Last 12 months" className="flex flex-col gap-5">
-            <div><h2 className="text-2xl font-light text-[#202620]">Last 12 months</h2><p className="mt-1 text-sm text-[#687169]">{mode === "value" ? "Paid booking value by business-calendar month." : "Paid bookings by business-calendar month."}</p></div>
+            <div><h2 className="text-2xl font-light text-[#202620]">Last 12 months</h2><p className="mt-1 text-sm text-[#687169]">{mode === "value" ? "Booking and certificate revenue by business-calendar month." : "Paid bookings by business-calendar month."}</p></div>
             <AdminCard className="p-4 sm:p-6"><MonthlyChart monthlyHistory={monthlyHistory} mode={mode} /></AdminCard>
           </section>
 
@@ -185,7 +185,7 @@ export default function AdminStats() {
           </section>
 
           <footer className="border-t border-[#dfe4dc] pt-5 text-xs leading-5 text-[#687169]">
-            <p>Based on successfully paid bookings.</p>
+            <p>Includes paid bookings and gift certificate sales, less certificate refunds and reversals.</p>
             <p>Reporting timezone: {stats.reporting_timezone || "Unavailable"}.</p>
           </footer>
         </>}

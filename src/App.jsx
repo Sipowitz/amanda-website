@@ -1,3 +1,5 @@
+import AdminGifts from "./pages/admin/AdminGifts";
+import GiftCertificates from "./pages/GiftCertificates";
 import { Routes, Route, Navigate } from "react-router-dom";
 
 import MainLayout from "./layouts/MainLayout";
@@ -42,6 +44,7 @@ export default function App() {
           />
         </Route>
         <Route path="/booking" element={<Navigate to="/services" replace />} />
+        <Route path="/gift-certificates" element={<GiftCertificates />} />
         <Route path="/events" element={<Events />} />
         <Route path="/shop" element={<Shop />} />
         <Route path="/contact" element={<Contact />} />
@@ -81,6 +84,7 @@ export default function App() {
             element={<AdminSlots />}
           />
 
+          <Route path="/admin/gift-certificates" element={<AdminGifts />} />
           <Route path="/admin/discounts" element={<AdminDiscounts />} />
 
           <Route

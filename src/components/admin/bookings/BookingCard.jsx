@@ -49,7 +49,7 @@ export default function BookingCard({
   const isSquarePayment = isDirectPayment && booking.payment_provider === "square";
   const isTimed = booking.service_booking_mode_snapshot === "timed";
   const attemptStatus = booking.payment_attempt_status;
-  const canCancel = !isDirectPayment || (isSquarePayment &&
+  const canCancel = (booking.certificate_settled && booking.status === "confirmed") || !isDirectPayment || (isSquarePayment &&
     booking.status === "pending_payment" && attemptStatus === "reserved"
   );
   const discountSettled = isDiscountSettledBooking(booking);
@@ -212,7 +212,7 @@ export default function BookingCard({
 
                   <div className="space-y-1.5 text-sm text-[#445047]">
                     {isDirectPayment ? <>
-                      {hasDiscount ? <>
+                      {booking.certificate_settled ? <p>Covered by gift certificate</p> : hasDiscount ? <>
                         <p>Original price: {formatMinorCurrency(pricing.original_amount_minor, pricing.currency)}</p>
                         <p>Discount: {pricing.discount_code_snapshot} ({pricing.discount_percentage_snapshot}%)</p>
                         <p>Discount amount: −{formatMinorCurrency(pricing.discount_amount_minor, pricing.currency)}</p>
@@ -223,7 +223,7 @@ export default function BookingCard({
                     <p>Due: {formatCurrency(booking.amount_due)}</p>
                     <p>Paid: {formatCurrency(booking.amount_paid)}</p>
                     <p>
-                      Method: {getPaymentMethodLabel(booking.payment_method)}
+                      Method: {booking.certificate_settled ? "Gift certificate" : getPaymentMethodLabel(booking.payment_method)}
                     </p>
                     </>}
                     {booking.payment_reference && (

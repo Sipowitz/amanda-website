@@ -1,3 +1,4 @@
+import { giftEvent } from "../_shared/gift-event.ts";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -54,7 +55,7 @@ Deno.serve(async (request) => {
   let event: Record<string, unknown>;
   try { event = JSON.parse(rawBody); } catch { return new Response("Invalid JSON", { status: 400 }); }
   if (!event || typeof event.event_id !== "string" ||
-    !["payment.created", "payment.updated"].includes(String(event.type))) {
+    !["payment.created", "payment.updated","refund.created","refund.updated","dispute.created","dispute.state.updated"].includes(String(event.type))) {
     return Response.json({ received: true, handled: false });
   }
   const environmentHeader = request.headers.get("square-environment")?.toLowerCase();
@@ -62,11 +63,19 @@ Deno.serve(async (request) => {
     return new Response("Square account identity is invalid", { status: 403 });
   }
 
+  if (!String(event.type).startsWith("payment.")) {
+    try {return Response.json({handled:await giftEvent(createClient(supabaseUrl, serviceRoleKey),event,locationId)});}
+    catch {return new Response("Adjustment recording unavailable",{status:503});}
+  }
   const data = event.data as Record<string, unknown> | undefined;
   const object = data?.object as Record<string, unknown> | undefined;
   const payment = object?.payment as Record<string, unknown> | undefined;
   const money = payment?.amount_money as Record<string, unknown> | undefined;
   const attemptId = payment?.reference_id;
+  if (typeof attemptId==="string" && attemptId.startsWith("G-")){
+    try {return Response.json({handled:await giftEvent(createClient(supabaseUrl,serviceRoleKey),event,locationId)});}
+    catch {return new Response("Certificate payment recording unavailable",{status:503});}
+  }
   if (!payment || typeof payment.id !== "string" ||
     typeof attemptId !== "string" || !uuidPattern.test(attemptId) ||
     payment.location_id !== locationId || !Number.isInteger(money?.amount) ||
@@ -82,7 +91,8 @@ Deno.serve(async (request) => {
   const { data: bookingId, error: lookupError } = await supabase.rpc(
     "get_payment_attempt_booking", { p_attempt_id: attemptId, p_provider: "square" },
   );
-  if (lookupError || !bookingId) return Response.json({ received: true, handled: false });
+  if (lookupError) return new Response("Unable to look up payment", { status: 503 });
+  if (!bookingId) return Response.json({received:true,handled:false});
 
   if (!["COMPLETED", "FAILED", "CANCELED"].includes(String(payment.status))) {
     const { data: recorded, error: recordError } = await supabase.rpc(

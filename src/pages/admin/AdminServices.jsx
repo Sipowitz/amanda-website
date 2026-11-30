@@ -106,7 +106,7 @@ export default function AdminServices() {
     const next = !service.is_active;
     const accepted = await confirm({
       title: next ? "Activate service" : "Deactivate service",
-      message: next ? "Make this service available for new public bookings?" : "Remove this service from new public bookings? Existing bookings and payments are unchanged.",
+      message: next ? "Make this service available for new public bookings?" : `Remove this service from new public bookings? Outstanding gift certificates: ${service.outstanding_gifts || 0}.`,
       confirmText: next ? "Activate" : "Deactivate",
     });
     if (!accepted) return;

@@ -1,3 +1,4 @@
+import {supabase} from "../lib/supabase";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Link, Outlet, useMatch } from "react-router-dom";
@@ -13,7 +14,7 @@ function formatPrice(amount, currency) {
   return (amount / 100).toLocaleString("en-US", { style: "currency", currency });
 }
 
-function ServiceCard({ service, bookable = false, disabledAction = false, sectioned = false, index }) {
+function ServiceCard({ giftEligible, service, bookable = false, disabledAction = false, sectioned = false, index }) {
   const timed = service.booking_mode === "timed";
   const route = bookable ? `/services/${service.slug}/${timed ? "book" : "request"}` : null;
   const Heading = bookable || sectioned ? "h3" : "h2";
@@ -24,12 +25,15 @@ function ServiceCard({ service, bookable = false, disabledAction = false, sectio
     {bookable && <div className="mt-3 flex flex-wrap items-center gap-3"><p className="text-2xl font-light text-[#f1e8ca]">{formatPrice(service.price_amount, service.currency)}</p>{timed && <span className="text-xs uppercase tracking-[0.18em] text-[#f1e8ca]/50">{service.duration_minutes} minutes</span>}</div>}
     <p className="mt-5 max-w-3xl text-lg leading-[1.8] text-[#f1e8ca]/75">{service.public_summary || service.description}</p>
     {route && <Link to={route} state={{ openedFromServices: true }} data-service-trigger={service.slug} className={`${actionClassName} hover:border-[#f1e8ca]/60 hover:bg-white/10 hover:shadow-[0_7px_18px_rgba(22,34,22,0.18),inset_0_1px_0_rgba(241,232,202,0.13)]`}>{timed ? "Book now" : "Request now"}<span aria-hidden="true">-&gt;</span></Link>}
+    {giftEligible && <Link className="ml-4 text-sm underline" to={`/gift-certificates?service=${encodeURIComponent(service.slug)}`}>Give as a gift</Link>}
     {disabledAction && <button type="button" disabled className={`${actionClassName} cursor-not-allowed`}>Request info<span aria-hidden="true">→</span></button>}
   </motion.div>;
 }
 
 export default function Services() {
   const modalOpen = Boolean(useMatch("/services/:serviceSlug/:bookingAction"));
+  const [eligible,setEligible]=useState([]);
+  useEffect(()=>{supabase.rpc("gift_services").then(({data})=>setEligible((data||[]).map(s=>s.id)));},[]);
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -63,7 +67,7 @@ export default function Services() {
             {group.description && <p className="mt-3 max-w-3xl text-lg leading-[1.8] text-[#f1e8ca]/75">{group.description}</p>}
             {group.id === "voice-memo-readings" && <p className="mt-6 max-w-3xl text-base italic leading-[1.8] text-[#f1e8ca]/75">I aim to respond to Voice Memo Reading requests within 24 hours, although occasionally it may take up to 48 hours. If you require a quicker response, please book an {urgentRoute ? <Link to={urgentRoute} state={{ openedFromServices: true }} className="text-[#f1e8ca] underline decoration-[#f1e8ca]/50 underline-offset-4 transition-colors hover:text-white focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f1e8ca]">Urgent Voice Memo Reading</Link> : "Urgent Voice Memo Reading"}.</p>}
             <div className="mt-8 space-y-6">
-              {group.services.map((service, index) => <ServiceCard key={`booking:${service.slug}`} service={service} bookable index={groupIndex === 0 ? index : serviceGroups[0].services.length + index} />)}
+              {group.services.map((service, index) => <ServiceCard giftEligible={eligible.includes(service.id)} key={`booking:${service.slug}`} service={service} bookable index={groupIndex === 0 ? index : serviceGroups[0].services.length + index} />)}
             </div>
           </section>)}
           <section aria-labelledby="parties-and-events-heading">

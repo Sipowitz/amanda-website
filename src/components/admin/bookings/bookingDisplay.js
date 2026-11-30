@@ -14,7 +14,7 @@ export function normalizeBookingFilter(value) {
 
 export function matchesBookingSearch(booking, search) {
   const term = search.trim().toLowerCase();
-  return [booking.customer_name, booking.customer_email, booking.customer_phone, booking.service_name_snapshot]
+  return [booking.id, booking.customer_name, booking.customer_email, booking.customer_phone, booking.service_name_snapshot]
     .some((value) => value?.toLowerCase().includes(term));
 }
 

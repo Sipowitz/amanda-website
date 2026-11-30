@@ -25,8 +25,8 @@ export default function AdminBookings() {
   const [savingPaymentId, setSavingPaymentId] = useState(null);
   const [openPaymentId, setOpenPaymentId] = useState(null);
   const [paymentForms, setPaymentForms] = useState({});
-  const [search, setSearch] = useState("");
   const location = useLocation();
+  const [search, setSearch] = useState(new URLSearchParams(location.search).get("booking") || "");
   const [selectedFilter, setSelectedFilter] = useState("confirmed");
   const filter = location.state?.filter ? normalizeBookingFilter(location.state.filter) : selectedFilter;
 
@@ -199,7 +199,7 @@ export default function AdminBookings() {
 
   const filteredBookings = useMemo(() => {
     return bookings
-      .filter((booking) => isNormalAdminBooking(booking) && (filter === "all" || booking.status === filter) && matchesBookingSearch(booking, search))
+      .filter((booking) => isNormalAdminBooking(booking) && (booking.id === search || filter === "all" || booking.status === filter) && matchesBookingSearch(booking, search))
       .sort((a, b) => {
         if (!a.availability_slots && !b.availability_slots) {
           return new Date(b.created_at) - new Date(a.created_at);

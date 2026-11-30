@@ -21,6 +21,7 @@ export default function Navbar() {
       name: "Services",
       path: "/services",
     },
+    { name: "Gift Certificates", path: "/gift-certificates" },
     {
       name: "About",
       path: "/about",

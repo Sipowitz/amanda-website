@@ -101,7 +101,7 @@ export async function createPendingPaymentBooking({
 }
 
 export async function quoteDirectPaymentDiscount({ serviceId, discountCode }) {
-  const { data, error } = await supabase.rpc("quote_direct_payment_discount", {
+  const { data, error } = await supabase.rpc(/^GIFT-[A-F0-9]{32}$/i.test(discountCode.trim()) ? "quote_gift" : "quote_direct_payment_discount", {
     p_service_id: serviceId,
     p_discount_code: discountCode,
   });
@@ -131,7 +131,7 @@ export async function createDiscountedPendingPaymentBooking({
   freeRequestId = null,
 }) {
   const { data, error } = await supabase.rpc(
-    freeRequestId ? "confirm_free_discounted_booking" : "create_discounted_pending_payment_booking",
+    freeRequestId ? (/^GIFT-[A-F0-9]{32}$/i.test(discountCode.trim()) ? "confirm_gift_booking" : "confirm_free_discounted_booking") : "create_discounted_pending_payment_booking",
     {
       p_service_id: serviceId,
       p_slot_id: slotId || null,

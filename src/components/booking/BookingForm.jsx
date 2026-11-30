@@ -109,7 +109,7 @@ export default function BookingForm({
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
             <div className="min-w-0 flex-1">
               <label id="discount-code-heading" htmlFor="discount-code" className="text-sm font-medium text-[#f1e8ca]">
-                Discount code <span className="text-[#f1e8ca]/55">(optional)</span>
+                Discount or gift certificate code <span className="text-[#f1e8ca]/55">(optional)</span>
               </label>
               <input
                 id="discount-code"
@@ -145,7 +145,7 @@ export default function BookingForm({
           {appliedDiscountQuote && (
             <div className="mt-4 space-y-1.5 border-t border-white/10 pt-4 text-sm text-[#f1e8ca]/80">
               <div className="flex items-center justify-between gap-4"><span>Original price</span><span>{(appliedDiscountQuote.original_amount_minor / 100).toLocaleString("en-US", { style: "currency", currency: appliedDiscountQuote.currency })}</span></div>
-              <div className="flex items-center justify-between gap-4 text-[#f1e8ca]"><span>Discount ({appliedDiscountQuote.canonical_code})</span><span>−{(appliedDiscountQuote.discount_amount_minor / 100).toLocaleString("en-US", { style: "currency", currency: appliedDiscountQuote.currency })}</span></div>
+              <div className="flex items-center justify-between gap-4 text-[#f1e8ca]"><span>{appliedDiscountQuote.gift ? "Covered by gift certificate" : `Discount (${appliedDiscountQuote.canonical_code})`}</span><span>−{(appliedDiscountQuote.discount_amount_minor / 100).toLocaleString("en-US", { style: "currency", currency: appliedDiscountQuote.currency })}</span></div>
               <div className="flex items-center justify-between gap-4 border-t border-white/10 pt-2 font-medium text-[#f1e8ca]"><span>Final amount due</span><span>{(appliedDiscountQuote.final_amount_minor / 100).toLocaleString("en-US", { style: "currency", currency: appliedDiscountQuote.currency })}</span></div>
             </div>
           )}

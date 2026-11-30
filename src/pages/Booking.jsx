@@ -113,7 +113,14 @@ export default function Booking({ expectedMode, modal = false }) {
         setDiscountState("idle");
         setDiscountMessage("");
 
-        const resolvedService = await getServiceBySlug(serviceSlug);
+        const giftEntry=JSON.parse(sessionStorage.getItem("amanda:gift-booking")||"null");
+        const gift=giftEntry?.service?.slug===serviceSlug?giftEntry:null;
+        const resolvedService = gift?.service || await getServiceBySlug(serviceSlug);
+        if(gift){
+          setDiscountCode(gift.code);
+          const quote=await quoteDirectPaymentDiscount({serviceId:resolvedService.id,discountCode:gift.code});
+          if(active && quote.accepted){setAppliedDiscountQuote(quote);setDiscountState("applied");}
+        }
 
         if (resolvedService.booking_mode !== expectedMode) {
           throw new Error("This booking route does not match the selected service.");
