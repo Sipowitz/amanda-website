@@ -38,6 +38,21 @@ export default function Services() {
         <p className="mb-4 text-sm uppercase tracking-[0.35em] text-[#f1e8ca]/60">Services</p>
         <h1 className="mb-8 text-5xl font-light leading-[1.05] text-[#f1e8ca] md:text-7xl">Ways to Work Together</h1>
         <p className="mb-16 max-w-4xl text-lg leading-[1.9] text-[#f1e8ca]/80">Choose the personal reading or event service that feels right for you.</p>
+        <section aria-labelledby="tiktok-live-information-heading" className="mb-16">
+          <h2 id="tiktok-live-information-heading" className="text-3xl font-light text-[#f1e8ca] md:text-4xl">Tik Tok Live Readings</h2>
+          <div className="mt-8 rounded-3xl border border-white/10 bg-black/10 p-8 shadow-[0_18px_44px_rgba(22,34,22,0.17),0_4px_12px_rgba(22,34,22,0.06),inset_0_1px_0_rgba(241,232,202,0.12)] backdrop-blur-md md:p-10">
+            <h3 className="text-2xl font-light text-[#f1e8ca]">Paying for a reading during Tik Tok live</h3>
+            <div className="mt-5 max-w-3xl space-y-5 text-lg leading-[1.8] text-[#f1e8ca]/75">
+              <p>Choose your type of reading:</p>
+              <ul className="space-y-2">
+                <li><strong className="font-semibold text-[#f1e8ca]">$5</strong> – Reconciliation/getting back together</li>
+                <li><strong className="font-semibold text-[#f1e8ca]">$10</strong> – Full read with no follow up questions</li>
+                <li><strong className="font-semibold text-[#f1e8ca]">$20</strong> – Full read with follow up questions</li>
+              </ul>
+              <p>Go to the <Link to="/contact" className="text-[#f1e8ca] underline decoration-[#f1e8ca]/50 underline-offset-4 transition-colors hover:text-white focus-visible:rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f1e8ca]">Contact page</Link> and pick your payment method (PayPal, Venmo, Cash App, or Zelle). Once you have paid, let the reader and the mods know in the chat. When your payment is received, your reading will begin. Thank you!</p>
+            </div>
+          </div>
+        </section>
         {error && <p role="status" className="mb-8 text-[#f1e8ca]/70">Services could not be loaded. Please try again shortly.</p>}
         {loading ? <p className="text-[#f1e8ca]/70">Loading services...</p> : <div className="space-y-16">
           {serviceGroups.map((group, groupIndex) => <section key={group.id} aria-labelledby={`${group.id}-heading`}>
