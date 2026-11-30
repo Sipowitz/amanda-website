@@ -46,7 +46,7 @@ Deno.serve(async (req) => {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        query: { filter, sort: { field: "CREATED_AT", order: "ASC" } },
+        query: { filter, sort: { field: "DEFAULT", order: "ASC" } },
         cursor,
       }),
     });
