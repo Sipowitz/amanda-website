@@ -1,3 +1,4 @@
+import VisitorGrowth from "../../components/admin/VisitorGrowth";
 import { useEffect, useRef, useState } from "react";
 import {
   CartesianGrid,
@@ -178,6 +179,8 @@ export default function AdminAnalytics() {
             <MetricCard label="Public pageviews" value={analytics.totals?.publicPageviews} description="Human page loads on the production site, excluding private routes." />
             <MetricCard label="Booking pageviews" value={analytics.totals?.bookingPageviews} description="Views of service booking and request pages." />
           </section>
+
+          <VisitorGrowth reload={reload} />
 
           <section aria-labelledby="visitor-trend-title" className="flex flex-col gap-4">
             <div>

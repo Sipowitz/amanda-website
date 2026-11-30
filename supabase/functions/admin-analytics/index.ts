@@ -15,6 +15,7 @@ const PERIODS = {
   "7d": { bucket: "day", bucketCount: 7 },
   "30d": { bucket: "day", bucketCount: 30 },
   "90d": { bucket: "day", bucketCount: 90 },
+  "180d": { bucket: "day", bucketCount: 180 },
 } as const;
 
 type Period = keyof typeof PERIODS;
@@ -26,6 +27,7 @@ type AnalyticsReport = {
   trend: Bucket[];
   pages: Array<{ path: string; pageviews: number }>;
   sampling: { sampled: boolean; maxSampleInterval: number };
+  growthTrend?: Array<{ timestamp: string; visits: number | null }>;
   generatedAt: string;
 };
 
@@ -163,7 +165,7 @@ function fillTrend(
     filled.push(values.get(key) || { timestamp: key, visits: 0, pageviews: 0 });
     cursor.setTime(cursor.getTime() + step);
   }
-  return { rows: filled, intervals };
+  return { rows: filled, intervals, observed: filled.map(row => ({timestamp: row.timestamp, visits: values.has(row.timestamp) ? row.visits : null})) };
 }
 
 function normalizePages(rows: unknown) {
@@ -322,6 +324,7 @@ async function fetchReport(
         bookingPageviews: bookings.count,
       },
       trend: trend.rows,
+      ...(period === "180d" ? {growthTrend: trend.observed} : {}),
       pages: pages.pages,
       sampling: { sampled: maxSampleInterval > 1, maxSampleInterval },
       generatedAt: now.toISOString(),

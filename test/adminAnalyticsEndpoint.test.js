@@ -241,3 +241,9 @@ test("uses exact UTC bucket counts without adding a boundary bucket", async () =
     );
   }
 });
+
+test('growth history keeps unreported days missing while preserving existing daily zero-fill',async()=>{
+ configureAuth();const before=globalThis.fetch;let calls=0;
+ globalThis.fetch=async()=>{calls++;return Response.json(cloudflareBody({trend:[row(3,2.4,10,{date:new Date().toISOString().slice(0,10)})]}));};
+ try{const response=await request({period:'180d',refresh:true});assert.equal(response.status,200);const report=await response.json();assert.equal(report.growthTrend.length,180);assert.equal(report.growthTrend[0].visits,null);assert.equal(report.trend[0].visits,0);assert.equal(report.growthTrend.at(-1).visits,2);assert.equal(report.sampling.sampled,true);assert.equal(calls,1);}finally{globalThis.fetch=before;}
+});
