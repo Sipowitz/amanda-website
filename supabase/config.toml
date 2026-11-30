@@ -33,9 +33,11 @@ entrypoint = "./functions/square-webhook/index.ts"
 verify_jwt = true
 
 [functions.gift-pdf]
+static_files = ["./functions/gift-delivery/fonts/*.ttf"]
 verify_jwt = true
 
 [functions.gift-delivery]
+static_files = ["./functions/gift-delivery/fonts/*.ttf"]
 verify_jwt = false
 
 [functions.gift-reconcile]
