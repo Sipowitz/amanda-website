@@ -1,3 +1,4 @@
+import PublicPageContent from "../components/PublicPageContent";
 import ServiceCard from "../components/services/ServiceCard";
 import { getServiceGroups } from "../components/services/serviceGroups";
 import { getActiveServices } from "../services/bookingService";
@@ -37,6 +38,7 @@ function loadSquare() {
 
 export default function GiftCertificates() {
   const navigate = useNavigate();
+  const [servicesLoading, setServicesLoading] = useState(true);
   const [params] = useSearchParams(),
     [services, setServices] = useState(null),
     [selected, setSelected] = useState(""),
@@ -53,6 +55,7 @@ export default function GiftCertificates() {
   const service = services?.find((s) => s.id === selected);
   useEffect(() => {
     let alive = true;
+    setServicesLoading(true);
     Promise.all([supabase.rpc("gift_services"), getActiveServices()]).then(([{data, error}, catalogue]) => {
       if (!alive) return;
       if (error) throw error;
@@ -60,13 +63,13 @@ export default function GiftCertificates() {
       const offered = catalogue.filter(service => eligible.has(service.id)).map(service => ({...service, ...eligible.get(service.id)}));
       setServices(offered);
       setSelected((offered.find(service => service.slug === params.get("service")) || offered[0])?.id || "");
-    }).catch(() => { if (alive) setFeedback("Services could not be loaded."); });
+    }).catch(() => { if (alive) setFeedback("Services could not be loaded."); }).finally(() => {if (alive) setServicesLoading(false);});
     return () => {
       alive = false;
     };
   }, [params]);
   useEffect(() => {
-    if (!service || identity) return;
+    if (servicesLoading || !service || identity) return;
     let alive = true,
       instance;
     loadSquare()
@@ -94,7 +97,7 @@ export default function GiftCertificates() {
       card.current = null;
       instance?.destroy();
     };
-  }, [service, identity]);
+  }, [service, identity, servicesLoading]);
   async function status() {
     try {
       const result = await payment("status", identity);
@@ -171,7 +174,7 @@ export default function GiftCertificates() {
   return (
     <section className="px-6 pb-24 text-[#f1e8ca]">
       <div className="mx-auto w-full max-w-7xl">
-        <div className="max-w-5xl">
+        <PublicPageContent>
           <p className="mb-4 text-sm uppercase tracking-[0.35em] text-[#f1e8ca]/60">
             Gift Certificates
           </p>
@@ -194,7 +197,7 @@ export default function GiftCertificates() {
               </button>
             </p>
           )}
-          {!identity && !!services?.length && (
+          {!servicesLoading && !identity && !!services?.length && (
             <section aria-labelledby="purchase-gift-heading" className="mb-16">
               <h2 id="purchase-gift-heading" className="sr-only">Choose a reading to give</h2>
               <div className="space-y-16">
@@ -256,9 +259,10 @@ export default function GiftCertificates() {
               </form>
             </section>
           )}
-          {!services && (
+          {servicesLoading && (
             <p className="mb-8 text-[#f1e8ca]/75">Loading services…</p>
           )}
+          {!servicesLoading && (
           <section aria-labelledby="redeem-gift-heading" className={cardClass}>
             <h2
               id="redeem-gift-heading"
@@ -317,13 +321,14 @@ export default function GiftCertificates() {
               </button>
             </form>
           </section>
+          )}
           <p
             role="status"
             className="mt-6 text-base leading-relaxed text-[#f1e8ca]/85"
           >
             {feedback}
           </p>
-        </div>
+        </PublicPageContent>
       </div>
     </section>
   );

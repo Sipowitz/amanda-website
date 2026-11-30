@@ -1,8 +1,23 @@
-import { Outlet } from "react-router-dom";
+import { useLayoutEffect, useRef } from "react";
+import { Outlet, useLocation } from "react-router-dom";
 
 import Navbar from "../components/Navbar";
 
 export default function MainLayout() {
+  const { pathname } = useLocation();
+  const previousPath = useRef(pathname);
+  useLayoutEffect(() => {
+    const previous = previousPath.current;
+    previousPath.current = pathname;
+    if (
+      previous !== pathname &&
+      (previous === "/gift-certificates" || pathname === "/gift-certificates")
+    ) {
+      // Reset before paint so leaving a long gift page cannot reveal a new page
+      // at its footer. Booking modal navigation remains owned by that flow.
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    }
+  }, [pathname]);
   return (
     <div className="relative flex min-h-screen flex-col overflow-hidden bg-[#9ebd9e] text-[#f1e8ca] [transform:translateZ(0)] [backface-visibility:hidden]">
       {/* Atmospheric Background */}

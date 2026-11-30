@@ -2,7 +2,7 @@ import ServiceCard from "../components/services/ServiceCard";
 import { getServiceGroups } from "../components/services/serviceGroups";
 import {supabase} from "../lib/supabase";
 import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import PublicPageContent from "../components/PublicPageContent";
 import { Link, Outlet, useMatch } from "react-router-dom";
 
 import { getActiveServices } from "../services/bookingService";
@@ -34,7 +34,7 @@ export default function Services() {
 
   return <>
     <section aria-hidden={modalOpen ? "true" : undefined} inert={modalOpen} className="px-6 pb-24">
-      <div className="mx-auto w-full max-w-7xl"><motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }} className="max-w-5xl">
+      <div className="mx-auto w-full max-w-7xl"><PublicPageContent>
         <p className="mb-4 text-sm uppercase tracking-[0.35em] text-[#f1e8ca]/60">Services</p>
         <h1 className="mb-8 text-5xl font-light leading-[1.05] text-[#f1e8ca] md:text-7xl">Ways to Work Together</h1>
         <p className="mb-16 max-w-4xl text-lg leading-[1.9] text-[#f1e8ca]/80">Choose the personal reading or event service that feels right for you.</p>
@@ -70,7 +70,7 @@ export default function Services() {
             </div>
           </section>
         </div>}
-      </motion.div></div>
+      </PublicPageContent></div>
     </section>
     <Outlet />
   </>;
