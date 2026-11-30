@@ -161,103 +161,193 @@ export default function GiftCertificates() {
       lock.current = false;
     }
   }
+  const cardClass =
+    "rounded-3xl border border-white/10 bg-black/10 p-8 shadow-[0_18px_44px_rgba(22,34,22,0.17),0_4px_12px_rgba(22,34,22,0.06),inset_0_1px_0_rgba(241,232,202,0.12)] backdrop-blur-md md:p-10";
+  const inputClass =
+    "mt-2 block w-full min-w-0 rounded-2xl border border-[#f1e8ca]/30 bg-black/10 px-5 py-4 text-base text-[#f1e8ca] placeholder:text-[#f1e8ca]/55 outline-none transition focus:border-[#f1e8ca]/70 focus:ring-1 focus:ring-[#f1e8ca]/40";
+  const buttonClass =
+    "inline-flex items-center justify-center rounded-full border border-[#f1e8ca]/30 px-6 py-3 text-sm font-medium uppercase tracking-[0.18em] text-[#f1e8ca] shadow-[0_5px_14px_rgba(22,34,22,0.14),inset_0_1px_0_rgba(241,232,202,0.10)] transition hover:border-[#f1e8ca]/60 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f1e8ca] disabled:cursor-not-allowed disabled:opacity-50";
   return (
-    <main className="mx-auto max-w-2xl px-6 py-32 text-[#f1e8ca]">
-      <h1 className="font-serif text-5xl">Gift Certificates</h1>
-      <p className="my-6">
-        Give a reading with Amanda. The recipient can book their service
-        whenever they’re ready. Certificates have no expiry.
-      </p>
-      {identity ? (
-        <button disabled={busy} onClick={status}>
-          Check payment status
-        </button>
-      ) : services?.length ? (
-        <form onSubmit={buy} className="grid gap-5 rounded-3xl bg-black/15 p-6">
-          <label>
-            Service
-            <select
-              className="block w-full bg-[#263e32] p-3"
-              value={selected}
-              onChange={(e) => setSelected(e.target.value)}
+    <section className="px-6 pb-24 text-[#f1e8ca]">
+      <div className="mx-auto w-full max-w-7xl">
+        <div className="max-w-5xl">
+          <p className="mb-4 text-sm uppercase tracking-[0.35em] text-[#f1e8ca]/60">
+            Gift Certificates
+          </p>
+          <h1 className="mb-8 text-5xl font-light leading-[1.05] md:text-7xl">
+            Give the Gift of a Reading
+          </h1>
+          <p className="mb-16 max-w-4xl text-lg leading-[1.9] text-[#f1e8ca]/80">
+            Give a reading with Amanda. The recipient can book their service
+            whenever they’re ready. Certificates have no expiry.
+          </p>
+          {identity && (
+            <p className="mb-8">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={status}
+                className="text-sm text-[#f1e8ca]/75 underline decoration-[#f1e8ca]/40 underline-offset-4 hover:text-[#f1e8ca] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f1e8ca]"
+              >
+                Check payment status
+              </button>
+            </p>
+          )}
+          {!identity && !!services?.length && (
+            <section aria-labelledby="purchase-gift-heading" className="mb-16">
+              <h2
+                id="purchase-gift-heading"
+                className="text-3xl font-light md:text-4xl"
+              >
+                Choose a reading to give
+              </h2>
+              <div
+                className="mt-8 grid gap-6 sm:grid-cols-2"
+                role="group"
+                aria-label="Gift certificate services"
+              >
+                {services.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    aria-pressed={selected === s.id}
+                    onClick={() => setSelected(s.id)}
+                    className={
+                      cardClass +
+                      " text-left transition hover:border-[#f1e8ca]/50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f1e8ca] " +
+                      (selected === s.id ? "border-[#f1e8ca]/60" : "")
+                    }
+                  >
+                    <span className="block text-3xl font-light">{s.name}</span>
+                    <span className="mt-3 block text-2xl font-light">
+                      {(s.price_amount / 100).toLocaleString("en-US", {
+                        style: "currency",
+                        currency: "USD",
+                      })}
+                    </span>
+                    <span className="mt-5 block text-sm text-[#f1e8ca]/75">
+                      {selected === s.id ? "Selected" : "Select reading"}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <form onSubmit={buy} className={cardClass + " mt-6 grid gap-6"}>
+                <h3 className="text-2xl font-light md:text-3xl">
+                  Your gift certificate
+                </h3>
+                <div className="grid gap-6 sm:grid-cols-2">
+                  {[
+                    ["name", "Your name"],
+                    ["email", "Your email"],
+                    ["recipient", "Recipient name (optional)"],
+                    ["message", "Personal message (optional)"],
+                  ].map(([name, label]) => (
+                    <label
+                      key={name}
+                      className={
+                        "min-w-0 text-sm text-[#f1e8ca]/85 " +
+                        (name === "message" ? "sm:col-span-2" : "")
+                      }
+                    >
+                      {label}
+                      {name === "message" ? (
+                        <textarea
+                          className={inputClass}
+                          name={name}
+                          maxLength={2000}
+                          rows={4}
+                        />
+                      ) : (
+                        <input
+                          className={inputClass}
+                          name={name}
+                          type={name === "email" ? "email" : "text"}
+                          maxLength={name === "email" ? 320 : 200}
+                          required={["name", "email"].includes(name)}
+                        />
+                      )}
+                    </label>
+                  ))}
+                </div>
+                <div id="gift-card" className="min-w-0" />
+                <button
+                  disabled={busy || !cardReady}
+                  className={buttonClass + " w-full sm:w-fit"}
+                >
+                  Purchase certificate
+                </button>
+              </form>
+            </section>
+          )}
+          {!services && (
+            <p className="mb-8 text-[#f1e8ca]/75">Loading services…</p>
+          )}
+          <section aria-labelledby="redeem-gift-heading" className={cardClass}>
+            <h2
+              id="redeem-gift-heading"
+              className="text-3xl font-light md:text-4xl"
             >
-              {services.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} · ${(s.price_amount / 100).toFixed(2)}
-                </option>
-              ))}
-            </select>
-          </label>
-          {[
-            ["name", "Your name"],
-            ["email", "Your email"],
-            ["recipient", "Recipient name (optional)"],
-            ["message", "Personal message (optional)"],
-          ].map(([name, label]) => (
-            <label key={name}>
-              {label}
-              <input
-                className="block w-full rounded-lg border p-3"
-                name={name}
-                type={name === "email" ? "email" : "text"}
-                maxLength={
-                  name === "message" ? 2000 : name === "email" ? 320 : 200
+              Already have a gift certificate?
+            </h2>
+            <p className="mt-3 max-w-3xl text-lg leading-[1.8] text-[#f1e8ca]/80">
+              Enter your certificate code to find your reading and book with
+              Amanda.
+            </p>
+            <form
+              className="mt-8 flex flex-col gap-5 sm:flex-row sm:items-end"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const code = new FormData(e.currentTarget)
+                  .get("code")
+                  .trim()
+                  .toUpperCase();
+                const { data, error } = await supabase.rpc(
+                  "gift_service_for_code",
+                  {
+                    p_code: code,
+                  },
+                );
+                if (error || !data) {
+                  setFeedback("This certificate is unavailable.");
+                  return;
                 }
-                required={["name", "email"].includes(name)}
-              />
-            </label>
-          ))}
-          <div id="gift-card" />
-          <button
-            disabled={busy || !cardReady}
-            className="rounded-full border px-6 py-3"
+                sessionStorage.setItem(
+                  "amanda:gift-booking",
+                  JSON.stringify({ service: data, code }),
+                );
+                navigate(
+                  "/services/" +
+                    data.slug +
+                    "/" +
+                    (data.booking_mode === "timed" ? "book" : "request"),
+                );
+              }}
+            >
+              <label className="min-w-0 flex-1 text-sm text-[#f1e8ca]/85">
+                Certificate code
+                <input
+                  className={inputClass}
+                  name="code"
+                  required
+                  placeholder="GC-XXXX-XXXX"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                />
+              </label>
+              <button className={buttonClass + " shrink-0 sm:mb-1"}>
+                Redeem certificate
+              </button>
+            </form>
+          </section>
+          <p
+            role="status"
+            className="mt-6 text-base leading-relaxed text-[#f1e8ca]/85"
           >
-            Purchase certificate
-          </button>
-        </form>
-      ) : (
-        <p>
-          {services
-            ? "Gift certificates are currently unavailable."
-            : "Loading services…"}
-        </p>
-      )}
-      <form
-        className="mt-8"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          const code = new FormData(e.currentTarget)
-            .get("code")
-            .trim()
-            .toUpperCase();
-          const { data, error } = await supabase.rpc("gift_service_for_code", {
-            p_code: code,
-          });
-          if (error || !data) {
-            setFeedback("This certificate is unavailable.");
-            return;
-          }
-          sessionStorage.setItem(
-            "amanda:gift-booking",
-            JSON.stringify({ service: data, code }),
-          );
-          navigate(
-            "/services/" +
-              data.slug +
-              "/" +
-              (data.booking_mode === "timed" ? "book" : "request"),
-          );
-        }}
-      >
-        <label>
-          Redeem a certificate{" "}
-          <input name="code" required placeholder="Certificate code" />
-        </label>{" "}
-        <button>Find my service</button>
-      </form>
-      <p role="status" className="mt-5">
-        {feedback}
-      </p>
-    </main>
+            {feedback}
+          </p>
+        </div>
+      </div>
+    </section>
   );
 }
