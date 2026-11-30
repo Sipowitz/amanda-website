@@ -203,7 +203,7 @@ export default function AdminDiscounts() {
     <div className="flex flex-col gap-8">
       <AdminHeader title="Discount codes" subtitle="Checkout offers" description="Create and manage customer discount codes without changing historical bookings." onLogout={handleLogout} />
 
-      <div role="tablist" aria-label="Discount type" className="flex gap-3"><button type="button" role="tab" aria-selected={tab === "reusable"} onClick={() => setTab("reusable")} className="admin-button-secondary">Discount Codes</button><button type="button" role="tab" aria-selected={tab === "single"} onClick={() => setTab("single")} className="admin-button-secondary">Single-Use Codes</button></div>
+      <div role="tablist" aria-label="Discount type" className="flex gap-3"><button type="button" role="tab" aria-selected={tab === "reusable"} onClick={() => setTab("reusable")} className={tab === "reusable" ? "admin-button" : "admin-button-secondary"}>Discount Codes</button><button type="button" role="tab" aria-selected={tab === "single"} onClick={() => setTab("single")} className={tab === "single" ? "admin-button" : "admin-button-secondary"}>Single-Use Codes</button></div>
       {tab === "single" ? <SingleUseDiscounts services={services} /> : <>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="text-sm text-[#5c675e]">Disabled codes stay on record for historical pricing and redemption reporting.</p>
