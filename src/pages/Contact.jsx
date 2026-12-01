@@ -72,6 +72,7 @@ const contactDetails = [
     value: "(831) 440-6599",
     href: "tel:+18314406599",
     icon: <PhoneIcon />,
+    hidden: true, // Temporarily hidden; remove to restore the phone contact.
   },
   {
     label: "Service Area:",
@@ -143,7 +144,7 @@ export default function Contact() {
               </h2>
 
               <div className="space-y-6 sm:space-y-7">
-                {contactDetails.map((detail) => (
+                {contactDetails.filter((detail) => !detail.hidden).map((detail) => (
                   <div key={detail.label} className="flex min-w-0 items-start gap-3 sm:items-center sm:gap-5">
                     <IconCircle>{detail.icon}</IconCircle>
                     <p className="min-w-0 flex-1 text-base leading-7 text-[#f1e8ca]/80 sm:text-lg">
