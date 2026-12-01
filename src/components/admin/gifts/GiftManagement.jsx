@@ -16,6 +16,27 @@ export default function GiftManagement({
     "rounded-xl border border-[#d9ded5] bg-[#f7f8f3] p-4 sm:p-5";
   return (
     <div className="mt-6 grid gap-3 border-t border-[#e1e5dc] pt-5">
+      <button
+        type="button"
+        className="admin-button-secondary w-fit"
+        disabled={busy}
+        onClick={() => act(async () => {
+          const label = c.is_test ? "Remove test status" : "Mark as test";
+          if (!(await confirm({
+            title: label,
+            message: c.is_test
+              ? "Include this purchase and its linked replacements in Stats again, and remove test status from their redemption bookings. Payment history and certificate validity stay unchanged."
+              : "Exclude this purchase and its linked replacements from Stats, and mark their redemption bookings as tests. Payment history and certificate validity stay unchanged.",
+            confirmText: label,
+          }))) return false;
+          await rpc("set_gift_test_classification", {
+            p_certificate_id: c.id,
+            p_is_test: !c.is_test,
+          });
+        }, c.is_test ? "Test status removed." : "Certificate marked as test.")}
+      >
+        {c.is_test ? "Remove test status" : "Mark as test"}
+      </button>
       {c.booking_id && (
         <details
           className={detailsClass}

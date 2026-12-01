@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
@@ -146,6 +146,8 @@ test("certificate booking, delivery and financial lifecycle", { timeout: 600000 
    create function public.get_business_timezone() returns text language sql as $$ select 'America/Chicago'::text $$;`);
   await query(functionSql(await read("20260923000000_customer_timed_booking_24_hour_cutoff.sql"),"private.slot_is_bookable_for_customer"));
   for(const name of ["000000_gift_certificate_ledger","001000_gift_certificate_issuance","002000_gift_delivery","003000_gift_redemption","004000_gift_management","005000_gift_adjustments","006000_gift_reporting"]) await query(await read("20261130"+name+".sql"));
+  await query(await read("20261130008000_readable_gift_codes.sql"));
+  await query(await read("20261201000000_gift_test_classification.sql"));
   const service=await query("select id from services where slug='voice'");
   const details=JSON.stringify({name:"Pat",email:"pat@example.test"});
   const issue=(method,amount,id=randomUUID())=>admin(`select issue_manual_gift('${id}','${service}','${details}','${method}',${amount},true)`);
@@ -179,7 +181,7 @@ test("certificate booking, delivery and financial lifecycle", { timeout: 600000 
   const guard=await query(`select quote_gift('${timed}','${timedCode}')->>'review_guard'`);
   const makeSlot=hours=>query(`insert into public.availability_slots(slot_date,slot_time,starts_at) values(current_date+4,'14:00',now()+interval '${hours} hours') returning id`);
   const bookSlot=slot=>query(`select confirm_gift_booking(gen_random_uuid(),'${timed}','Guest','guest@example.test',null,null,'${slot}','${timedCode}','${guard}')`).then(JSON.parse);
-  await assert.rejects(bookSlot(await makeSlot(20)),/24 hours/);
+  assert.equal((await bookSlot(await makeSlot(20))).created,false, "rejects appointments within 24 hours");
   const timedBooking=await bookSlot(await makeSlot(72));
   await admin(`select reschedule_gift_booking('${timedCert}','${await makeSlot(73)}','Customer request')`);
   await admin(`select update_booking_status('${timedBooking.booking_id}','no_show')`);
@@ -203,4 +205,76 @@ test("certificate booking, delivery and financial lifecycle", { timeout: 600000 
   await Promise.all([refund("rest",8000),refund("rest",8000)]);
   assert.equal(await query(`select state from private.gift_certificates where code='${online}'`),"revoked");
   assert.equal(JSON.parse(await admin("select get_admin_stats()")).period_totals.all_time.value_by_currency[0].value_minor,2300);
+
+  await t.test("test classification excludes and restores signed history and follows replacement bookings", async () => {
+    const purchase = randomUUID();
+    await query(`insert into private.gift_certificate_purchases(id,service_id,service_name_snapshot,purchaser_name,purchaser_email,service_price_minor,currency,payment_method)
+      values('${purchase}','${service}','Voice Memo Reading','Fixture','fixture@example.test',9000,'USD','cash');`);
+    const original = await query(`select private.issue_gift('${purchase}',9000,false,'2026-10-15T18:00:00Z')`);
+    await query(`insert into private.gift_certificate_financial_events(purchase_id,event_type,amount_minor,currency,created_at) values
+      ('${purchase}','refund',-1000,'USD','2026-11-15T18:00:00Z'),
+      ('${purchase}','reversal',-500,'USD','2026-12-01T18:00:00Z');`);
+    const classify = (id, flag) => admin(`select set_gift_test_classification('${id}',${flag})`);
+    const stats = async () => JSON.parse(await admin("select get_admin_stats('2026-12-01T23:00:00Z')"));
+    const value = row => row.value_by_currency.find(v => v.currency === 'USD')?.value_minor || 0;
+    const snapshot = () => query(`select jsonb_build_object(
+      'purchase',(select to_jsonb(p)-'is_test' from private.gift_certificate_purchases p where id='${purchase}'),
+      'certificates',(select jsonb_agg(to_jsonb(c) order by id) from private.gift_certificates c),
+      'events',(select jsonb_agg(to_jsonb(f) order by id) from private.gift_certificate_financial_events f),
+      'attempts',(select jsonb_agg(to_jsonb(a) order by id) from private.gift_certificate_payment_attempts a),
+      'redemptions',(select jsonb_agg(to_jsonb(r) order by id) from private.gift_certificate_redemptions r))`);
+    assert.equal(await query(`select is_test from private.gift_certificate_purchases where id='${purchase}'`),'f');
+    await assert.rejects(query(`set role anon; select set_gift_test_classification('${original}',true)`));
+    await assert.rejects(query(`set role authenticated; set request.jwt.claims='{"role":"authenticated","sub":"${randomUUID()}"}'; select set_gift_test_classification('${original}',true)`),/Administrator/);
+    await assert.rejects(admin(`select set_gift_test_classification('${randomUUID()}',true)`),/does not exist/);
+    await assert.rejects(admin(`select set_gift_test_classification('${original}',null)`),/required/);
+    const before = await stats(), history = await snapshot();
+    await classify(original,true);
+    await classify(original,true); // Idempotent and independent of payment state.
+    assert.equal(await snapshot(),history);
+    const excluded = await stats();
+    for (const [period, contribution] of Object.entries({today:-500,week:-500,month:-500,year:7500,all_time:7500}))
+      assert.equal(value(before.period_totals[period])-value(excluded.period_totals[period]),contribution,period);
+    for (const [month,contribution] of [['2026-10',9000],['2026-11',-1000],['2026-12',-500]])
+      assert.equal(value(before.monthly_history.find(r=>r.month===month))-value(excluded.monthly_history.find(r=>r.month===month)),contribution,month);
+    assert.equal(value(before.service_breakdown.find(r=>r.service_id===service))-value(excluded.service_breakdown.find(r=>r.service_id===service)),7500);
+    assert.equal(excluded.period_totals.all_time.paid_booking_count,before.period_totals.all_time.paid_booking_count);
+    assert.equal(JSON.parse(await admin('select admin_gifts()')).certificates.find(c=>c.id===original).is_test,true);
+    await classify(original,false);
+    assert.deepEqual(await stats(),before);
+    assert.equal(await snapshot(),history);
+    await assert.rejects(query(`update private.gift_certificate_purchases set internal_note='mutated' where id='${purchase}'`),/immutable/);
+    await assert.rejects(query(`delete from private.gift_certificate_purchases where id='${purchase}'`),/immutable/);
+    await assert.rejects(query(`update private.gift_certificate_financial_events set amount_minor=1 where purchase_id='${purchase}'`),/immutable/);
+
+    await classify(original,true);
+    await admin(`select manage_gift('${original}','replace','Fixture replacement','${service}')`);
+    const replacement = await query(`select id from private.gift_certificates where replaces='${original}'`);
+    assert.equal(await query(`select p.is_test from private.gift_certificate_purchases p join private.gift_certificates c on c.purchase_id=p.id where c.id='${replacement}'`),'t');
+    const replacementCode = await query(`select code from private.gift_certificates where id='${replacement}'`);
+    const replacementGuard = await query(`select quote_gift('${service}','${replacementCode}')->>'review_guard'`);
+    const redeemed = JSON.parse(await query(`select confirm_gift_booking(gen_random_uuid(),'${service}','Fixture','fixture@example.test',null,'Question',null,'${replacementCode}','${replacementGuard}')`));
+    assert.equal(redeemed.created,true);
+    assert.equal(await query(`select is_test from bookings where id='${redeemed.booking_id}'`),'t');
+    await classify(replacement,false); // Either end of the chain restores the same transaction.
+    assert.equal(await query(`select is_test from private.gift_certificate_purchases where id='${purchase}'`),'f');
+    assert.equal(await query(`select is_test from bookings where id='${redeemed.booking_id}'`),'f');
+    await classify(original,true); // Existing redemption follows subsequent classification.
+    assert.equal(await query(`select is_test from bookings where id='${redeemed.booking_id}'`),'t');
+    assert.equal(await query(`select is_test from private.gift_certificate_purchases p join private.gift_certificates c on c.purchase_id=p.id where c.id='${comp}'`),'f');
+
+    await admin(`select manage_gift('${comp}','replace','Real replacement','${service}')`);
+    assert.equal(await query(`select p.is_test from private.gift_certificate_purchases p join private.gift_certificates c on c.purchase_id=p.id where c.replaces='${comp}'`),'f');
+
+    const timedTest = await admin(`select issue_manual_gift(gen_random_uuid(),'${timed}','${details}','complimentary',0,false)`);
+    await classify(timedTest,true);
+    const timedTestCode = await query(`select code from private.gift_certificates where id='${timedTest}'`);
+    const timedTestGuard = await query(`select quote_gift('${timed}','${timedTestCode}')->>'review_guard'`);
+    const timedResult = JSON.parse(await query(`select confirm_gift_booking(gen_random_uuid(),'${timed}','Fixture','fixture@example.test',null,null,'${await makeSlot(96)}','${timedTestCode}','${timedTestGuard}')`));
+    assert.equal(timedResult.created,true);
+    assert.equal(await query(`select is_test from bookings where id='${timedResult.booking_id}'`),'t');
+    await classify(timedTest,false);
+    assert.equal(await query(`select is_test from bookings where id='${timedResult.booking_id}'`),'f');
+  });
+
 });

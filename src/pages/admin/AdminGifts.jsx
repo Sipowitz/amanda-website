@@ -348,9 +348,16 @@ export default function AdminGifts() {
                     {c.code}
                   </p>
                 </div>
-                <span className={badge + " " + badgeColors[giftStatus(c)]}>
-                  {statusLabels[giftStatus(c)] || c.state}
-                </span>
+                <div className="flex flex-wrap gap-2">
+                  <span className={badge + " " + badgeColors[giftStatus(c)]}>
+                    {statusLabels[giftStatus(c)] || c.state}
+                  </span>
+                  {c.is_test && (
+                    <span className={badge + " border-[#d9c9e8] bg-[#f3ebf9] text-[#71478d]"}>
+                      TEST
+                    </span>
+                  )}
+                </div>
               </div>
               <dl className="mt-6 grid gap-x-8 gap-y-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
                 {[
