@@ -242,8 +242,61 @@ test("uses exact UTC bucket counts without adding a boundary bucket", async () =
   }
 });
 
-test('growth history keeps unreported days missing while preserving existing daily zero-fill',async()=>{
- configureAuth();const before=globalThis.fetch;let calls=0;
- globalThis.fetch=async()=>{calls++;return Response.json(cloudflareBody({trend:[row(3,2.4,10,{date:new Date().toISOString().slice(0,10)})]}));};
- try{const response=await request({period:'180d',refresh:true});assert.equal(response.status,200);const report=await response.json();assert.equal(report.growthTrend.length,180);assert.equal(report.growthTrend[0].visits,null);assert.equal(report.trend[0].visits,0);assert.equal(report.growthTrend.at(-1).visits,2);assert.equal(report.sampling.sampled,true);assert.equal(calls,1);}finally{globalThis.fetch=before;}
+test("growth history joins two bounded UTC windows without losing missing days or sampling", async () => {
+  configureAuth();
+  const sent = [];
+  globalThis.fetch = async (_url, options) => {
+    const payload = JSON.parse(options.body);
+    sent.push(payload);
+    const { start, end } = payload.variables;
+    const last = new Date(Date.parse(end) - 1).toISOString().slice(0, 10);
+    return Response.json(cloudflareBody({
+      trend: [row(3, 2.4, sent.length === 1 ? 10 : 2, { date: start.slice(0, 10) }),
+        row(4, 3, 1, { date: last })],
+      pages: [{ count: sent.length === 1 ? 12 : 8, avg: { sampleInterval: 1 }, dimensions: { requestPath: "/services" } }],
+    }));
+  };
+  const response = await request({ period: "180d", refresh: true });
+  assert.equal(response.status, 200);
+  const report = await response.json();
+  assert.equal(sent.length, 2);
+  assert.equal(sent[0].variables.end, sent[1].variables.start);
+  assert.equal(report.window.start, sent[0].variables.start);
+  assert.equal(report.window.end, sent[1].variables.end);
+  for (const payload of sent) {
+    assert.ok(Date.parse(payload.variables.end) - Date.parse(payload.variables.start) <= 90 * 86400000);
+    assert.match(payload.query, /limit: 10000, orderBy: \[count_DESC\]/);
+    assert.match(payload.query, /dimensions \{ date \}/);
+  }
+  assert.equal(report.growthTrend.length, 180);
+  assert.equal(new Set(report.growthTrend.map(row => row.timestamp)).size, 180);
+  assert.equal(report.growthTrend[0].visits, 2);
+  assert.equal(report.growthTrend[1].visits, null);
+  assert.equal(report.trend[1].visits, 0);
+  assert.equal(report.growthTrend[89].visits, 3);
+  assert.equal(report.growthTrend[90].visits, 2);
+  assert.equal(report.growthTrend.at(-1).visits, 3);
+  assert.deepEqual(report.totals, { visits: 8, publicPageviews: 40, bookingPageviews: 10 });
+  assert.deepEqual(report.pages, [{ path: "/services", pageviews: 20 }]);
+  assert.deepEqual(report.sampling, { sampled: true, maxSampleInterval: 10 });
+});
+
+test("a failed or truncated historical chunk fails the report instead of returning partial history", async () => {
+  configureAuth();
+  for (const failure of ["graphql", "timeout", "limit"]) {
+    let calls = 0;
+    globalThis.fetch = async () => {
+      calls++;
+      if (calls === 1) return Response.json(cloudflareBody());
+      if (failure === "timeout") throw new DOMException("Timed out", "TimeoutError");
+      if (failure === "graphql") return Response.json({ errors: [{ message: "upstream failed" }] });
+      return Response.json(cloudflareBody({ pages: Array.from({ length: 10000 }, (_, i) => ({
+        count: 1, avg: { sampleInterval: 1 }, dimensions: { requestPath: `/path-${i}` },
+      })) }));
+    };
+    const response = await request({ period: "180d", refresh: true });
+    assert.equal(response.status, 502);
+    assert.deepEqual(await response.json(), { error: "Cloudflare analytics is temporarily unavailable." });
+    assert.equal(calls, 2);
+  }
 });

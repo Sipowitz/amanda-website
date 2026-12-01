@@ -186,7 +186,7 @@ function normalizePages(rows: unknown) {
   return { pages, intervals };
 }
 
-function graphqlQuery(bucket: "hour" | "day") {
+function graphqlQuery(bucket: "hour" | "day", pageLimit = 10) {
   const dimension = bucket === "hour" ? "datetimeHour" : "date";
   const order = bucket === "hour" ? "datetimeHour_ASC" : "date_ASC";
   return `
@@ -225,7 +225,7 @@ function graphqlQuery(bucket: "hour" | "day") {
             ] }
           ) { count sum { visits } avg { sampleInterval } dimensions { ${dimension} } }
           pages: rumPageloadEventsAdaptiveGroups(
-            limit: 10, orderBy: [count_DESC]
+            limit: ${pageLimit}, orderBy: [count_DESC]
             filter: { AND: [
               { datetime_geq: $start, datetime_lt: $end, requestHost: $host, bot: 0 },
               { requestPath_neq: "/admin" },
@@ -251,8 +251,53 @@ async function fetchReport(
   // exactly on a UTC boundary selects the preceding bucket, not an empty one.
   const lastBucket = floorBucket(new Date(now.getTime() - 1), config.bucket);
   const start = new Date(lastBucket.getTime() - (config.bucketCount - 1) * step);
+  if (period !== "180d") {
+    return fetchWindow(period, accountId, apiToken, start, now, config.bucketCount);
+  }
+
+  // The production RUM dataset retains 184 days but allows only 93 days per
+  // query. Two UTC-aligned 90-day chunks cover history without daily requests.
+  const middle = new Date(start.getTime() + 90 * step);
+  const reports = await Promise.all([
+    fetchWindow(period, accountId, apiToken, start, middle, 90, 10_000),
+    fetchWindow(period, accountId, apiToken, middle, now, 90, 10_000),
+  ]);
+  const pages = new Map<string, number>();
+  for (const report of reports) {
+    for (const page of report.pages) {
+      pages.set(page.path, (pages.get(page.path) || 0) + page.pageviews);
+    }
+  }
+  const maxSampleInterval = Math.max(...reports.map(report => report.sampling.maxSampleInterval));
+  return {
+    period,
+    window: { start: start.toISOString(), end: now.toISOString(), timezone: "UTC" },
+    totals: {
+      visits: reports.reduce((sum, report) => sum + report.totals.visits, 0),
+      publicPageviews: reports.reduce((sum, report) => sum + report.totals.publicPageviews, 0),
+      bookingPageviews: reports.reduce((sum, report) => sum + report.totals.bookingPageviews, 0),
+    },
+    trend: reports.flatMap(report => report.trend),
+    growthTrend: reports.flatMap(report => report.growthTrend || []),
+    pages: [...pages].map(([path, pageviews]) => ({ path, pageviews }))
+      .sort((a, b) => b.pageviews - a.pageviews).slice(0, 10),
+    sampling: { sampled: maxSampleInterval > 1, maxSampleInterval },
+    generatedAt: now.toISOString(),
+  } satisfies AnalyticsReport;
+}
+
+async function fetchWindow(
+  period: Period,
+  accountId: string,
+  apiToken: string,
+  start: Date,
+  now: Date,
+  bucketCount: number,
+  pageLimit = 10,
+) {
+  const config = PERIODS[period];
   const payload = {
-    query: graphqlQuery(config.bucket),
+    query: graphqlQuery(config.bucket, pageLimit),
     variables: {
       accountTag: accountId,
       start: start.toISOString(),
@@ -287,6 +332,9 @@ async function fetchReport(
   }
 
   if (Array.isArray(body.errors) && body.errors.length > 0) {
+    console.error("Admin analytics Cloudflare GraphQL", JSON.stringify({
+      period, start: payload.variables.start, end: payload.variables.end, errors: body.errors,
+    }));
     const rateLimited = body.errors.some((error) =>
       error && typeof error === "object" &&
       /rate|too many/i.test(String((error as Record<string, unknown>).message || ""))
@@ -306,8 +354,13 @@ async function fetchReport(
     const account = accounts[0] as Record<string, unknown>;
     const totals = aggregateRow(account.totals);
     const bookings = aggregateRow(account.bookings);
-    const trend = fillTrend(account.trend, start, config.bucket, config.bucketCount);
+    const trend = fillTrend(account.trend, start, config.bucket, bucketCount);
     const pages = normalizePages(account.pages);
+    // A chunk must contain every path before ranking combined historical pages.
+    // Never silently produce incomplete totals if Cloudflare truncates a chunk.
+    if (pageLimit > 10 && pages.pages.length >= pageLimit) {
+      throw new Error("CLOUDFLARE_RESPONSE_LIMIT");
+    }
     const intervals = [
       ...totals.intervals,
       ...bookings.intervals,

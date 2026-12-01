@@ -34,6 +34,8 @@ const bundle = await rolldown({
         import React from 'react';
         export const ResponsiveContainer = ({children}) => React.createElement('div', {className: 'responsive-chart'}, children);
         export const LineChart = ({children}) => React.createElement('div', {className: 'line-chart'}, children);
+        export const BarChart = ({children}) => React.createElement('div', {className: 'bar-chart'}, children);
+        export const Bar = () => null; export const Cell = () => null;
         export const CartesianGrid = () => null; export const Line = () => null;
         export const XAxis = () => null; export const YAxis = () => null; export const Tooltip = () => null;
       `;
@@ -53,6 +55,8 @@ function text(node) {
 function report() {
   return {
     period: "24h",
+    window: { start: "2026-10-09T00:00:00Z", end: "2026-10-09T09:30:00Z", timezone: "UTC" },
+    growthTrend: [],
     totals: { visits: 2, publicPageviews: 55, bookingPageviews: 6 },
     trend: [
       { timestamp: "2026-10-09T08:00:00Z", visits: 0, pageviews: 3 },
@@ -113,7 +117,7 @@ test("renders totals, trend, rankings, sampling and the analytics caveat", async
 
     const refresh = renderer.root.findAllByType("button").find((button) => text(button) === "Refresh");
     await act(async () => refresh.props.onClick());
-    assert.deepEqual(calls[1][1], { refresh: true });
+    assert.ok(calls.some(([period, options]) => period === "24h" && options.refresh === true));
   } finally { await act(async () => renderer.unmount()); }
 });
 
