@@ -148,6 +148,7 @@ test("certificate booking, delivery and financial lifecycle", { timeout: 600000 
   for(const name of ["000000_gift_certificate_ledger","001000_gift_certificate_issuance","002000_gift_delivery","003000_gift_redemption","004000_gift_management","005000_gift_adjustments","006000_gift_reporting"]) await query(await read("20261130"+name+".sql"));
   await query(await read("20261130008000_readable_gift_codes.sql"));
   await query(await read("20261201000000_gift_test_classification.sql"));
+  await query(await read("20261211000000_admin_unique_customers.sql"));
   const service=await query("select id from services where slug='voice'");
   const details=JSON.stringify({name:"Pat",email:"pat@example.test"});
   const issue=(method,amount,id=randomUUID())=>admin(`select issue_manual_gift('${id}','${service}','${details}','${method}',${amount},true)`);
@@ -257,9 +258,13 @@ test("certificate booking, delivery and financial lifecycle", { timeout: 600000 
     const redeemed = JSON.parse(await query(`select confirm_gift_booking(gen_random_uuid(),'${service}','Fixture','fixture@example.test',null,'Question',null,'${replacementCode}','${replacementGuard}')`));
     assert.equal(redeemed.created,true);
     assert.equal(await query(`select is_test from bookings where id='${redeemed.booking_id}'`),'t');
+    const customersBefore = JSON.parse(await admin('select get_admin_stats()')).period_totals.all_time;
     await classify(replacement,false); // Either end of the chain restores the same transaction.
     assert.equal(await query(`select is_test from private.gift_certificate_purchases where id='${purchase}'`),'f');
     assert.equal(await query(`select is_test from bookings where id='${redeemed.booking_id}'`),'f');
+    const customersAfter = JSON.parse(await admin('select get_admin_stats()')).period_totals.all_time;
+    assert.equal(customersAfter.eligible_booking_count, customersBefore.eligible_booking_count + 1);
+    assert.equal(customersAfter.unique_customer_count, customersBefore.unique_customer_count + 1);
     await classify(original,true); // Existing redemption follows subsequent classification.
     assert.equal(await query(`select is_test from bookings where id='${redeemed.booking_id}'`),'t');
     assert.equal(await query(`select is_test from private.gift_certificate_purchases p join private.gift_certificates c on c.purchase_id=p.id where c.id='${comp}'`),'f');

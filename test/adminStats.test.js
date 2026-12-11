@@ -162,3 +162,19 @@ test("mobile structure has responsive cards, chart containment, and readable ser
     assert.match(page, new RegExp(className));
   }
 });
+
+test("unique customer cards show each server period independently in both existing modes", async () => {
+  const data = stats();
+  const counts = [2, 3, 5, 7, 11];
+  Object.values(data.period_totals).forEach((row, i) => { row.unique_customer_count = counts[i]; });
+  const { root, renderer } = await mount(data);
+  try {
+    const section = root.findByProps({ 'aria-label': 'Unique Customers' });
+    assert.match(text(section), /Distinct customers identified by booking email address\. Repeat bookings within the selected period are counted once\./);
+    const cards = section.findAll(node => node.props['data-customer-period']);
+    assert.deepEqual(cards.map(card => Number(card.children[0])), counts);
+    await act(async () => root.findAllByType('button').find(button => text(button) === 'Bookings').props.onClick());
+    assert.deepEqual(cards.map(card => Number(card.children[0])), counts);
+    assert.equal(globalThis.statsTest.calls, 1);
+  } finally { await act(async () => renderer.unmount()); }
+});

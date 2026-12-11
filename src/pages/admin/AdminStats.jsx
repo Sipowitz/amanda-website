@@ -127,7 +127,7 @@ export default function AdminStats() {
       <AdminHeader
         title="Stats"
         subtitle="Business reporting"
-        description="Net revenue and paid booking volume across the same reporting periods."
+        description="Net revenue, paid booking volume and distinct customers across the same reporting periods."
       />
 
       {!stats && !error ? <AdminCard className="p-8"><p className="text-sm text-[#687169]">Loading statistics...</p></AdminCard>
@@ -161,6 +161,24 @@ export default function AdminStats() {
                 </div>
               </AdminCard>;
             })}
+          </section>
+
+          <section aria-label="Unique Customers" className="flex flex-col gap-5">
+            <div>
+              <h2 className="text-2xl font-light text-[#202620]">Unique Customers</h2>
+              <p className="mt-1 text-sm text-[#687169]">Distinct customers identified by booking email address. Repeat bookings within the selected period are counted once.</p>
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+              {periods.map(([key, label]) => (
+                <AdminCard key={key} className="min-w-0 p-5">
+                  <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#647064]">{label}</p>
+                  <div className="mt-3 text-2xl font-light text-[#202620]" data-customer-period={key}>
+                    {Number(stats.period_totals?.[key]?.unique_customer_count || 0).toLocaleString()}
+                    <span className="ml-1 text-sm text-[#687169]">{Number(stats.period_totals?.[key]?.unique_customer_count || 0) === 1 ? "customer" : "customers"}</span>
+                  </div>
+                </AdminCard>
+              ))}
+            </div>
           </section>
 
           <section aria-label="Last 12 months" className="flex flex-col gap-5">
