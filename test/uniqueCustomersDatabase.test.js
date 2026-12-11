@@ -3,6 +3,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 
 const read = name => readFile(new URL(`../supabase/migrations/${name}`, import.meta.url), 'utf8');
 const statsFunction = sql => sql.slice(sql.indexOf('create or replace function public.get_admin_stats('));
@@ -24,6 +25,12 @@ test('unique customers use successful booking emails and independent Chicago per
   await exec(['run', '--rm', '-d', '--name', name, '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', 'postgres:17']);
   t.after(() => exec(['rm', '-f', name]));
   const query = sql => exec(['exec', '-i', name, 'psql', '-h', '127.0.0.1', '-U', 'postgres', '-XqAt', '-v', 'ON_ERROR_STOP=1'], sql);
+  for (let attempt = 0; ; attempt += 1) {
+    try { await query('select 1'); break; } catch (error) {
+      if (attempt === 50) throw error;
+      await delay(100);
+    }
+  }
   const security = await read('20260817185300_booking_security_admin_foundation.sql');
   await query(`
     create schema auth; create role anon; create role authenticated; create role service_role;
