@@ -216,7 +216,8 @@ test("certificate booking, delivery and financial lifecycle", { timeout: 600000 
       ('${purchase}','reversal',-500,'USD','2026-12-01T18:00:00Z');`);
     const classify = (id, flag) => admin(`select set_gift_test_classification('${id}',${flag})`);
     const stats = async () => JSON.parse(await admin("select get_admin_stats('2026-12-01T23:00:00Z')"));
-    const value = row => row.value_by_currency.find(v => v.currency === 'USD')?.value_minor || 0;
+    // A service disappears from the breakdown when all its eligible events are tests.
+    const value = row => row?.value_by_currency.find(v => v.currency === 'USD')?.value_minor || 0;
     const snapshot = () => query(`select jsonb_build_object(
       'purchase',(select to_jsonb(p)-'is_test' from private.gift_certificate_purchases p where id='${purchase}'),
       'certificates',(select jsonb_agg(to_jsonb(c) order by id) from private.gift_certificates c),
